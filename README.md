@@ -18,6 +18,16 @@ Compteur de calories précis et personnalisé, en français, pensé pour le tél
 - **Quantités** : en grammes ou en portions (1 pomme, 1 tranche, 2 croissants…).
 - **Progrès** : pesées avec courbe et évolution sur 7 jours, calories des 7 derniers jours par rapport à l'objectif. La dernière pesée met à jour le poids du profil.
 
+## Nouveautés de décembre 2026
+
+- **Dicter** : décrire un repas avec des mots (tapés ou dictés), l'IA calcule les calories, à vérifier avant d'ajouter.
+- **Favoris** : aliments favoris (étoile) et repas entiers à remettre dans le journal en un geste.
+- **Activités** : séances de sport (Pilates Reformer, EMS, course…) avec la dépense estimée.
+- **Recettes** (`js/recipes.js`) : 26 recettes, calories par portion calculées depuis la base d'aliments, filtre « ce qu'il me reste ».
+- **Coach** : conseil du jour calculé sur l'appareil, série de jours notés, bilan de la semaine par l'IA.
+- **Habitudes** : statistiques sur 7 ou 30 jours (macros, repas, aliments fréquents, régularité).
+- `js/plus.js` porte ces écrans ; le relais accepte deux demandes de plus (`text`, `coach`).
+
 ## Où l'utiliser
 
 | | Dans Claude (page publiée) | Ouvert ailleurs (fichier, hébergement web) |
