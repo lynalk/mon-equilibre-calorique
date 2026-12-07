@@ -27,7 +27,7 @@ function entryFrom(f, g, meal) {
 function freshState() {
   return { profileSaved: false,
     profile: { sex: "f", age: "", height: "", weight: "", bodyfat: "", activity: "1.375", goal: "0", stepGoal: 8000, addSteps: false },
-    days: {}, myFoods: [], weights: {}, steps: {}, water: {} };
+    days: {}, myFoods: [], weights: {}, steps: {}, water: {}, favs: [], meals: [], acts: {}, favRecipes: [] };
 }
 function load() {
   try {
@@ -36,6 +36,7 @@ function load() {
       var s = JSON.parse(raw);
       if (s && s.profile && s.days) {
         s.myFoods = s.myFoods || []; s.weights = s.weights || {}; s.steps = s.steps || {}; s.water = s.water || {};
+        s.favs = s.favs || []; s.meals = s.meals || []; s.acts = s.acts || {}; s.favRecipes = s.favRecipes || [];
         if (!s.profile.stepGoal) s.profile.stepGoal = 8000;
         if (s.example) return freshState(); // anciennes données d'exemple : on repart de zéro
         if (s.profileSaved === undefined) s.profileSaved = calc(s.profile).ok;
@@ -83,7 +84,11 @@ function stepsKcal(steps) {
 function stepsOf(k) { return state.steps[k || day] || 0; }
 function waterOf(k) { return state.water[k || day] || 0; }
 /* Objectif du jour : objectif du profil, plus les pas si l'option est cochée. */
-function dayTarget(r, k) { return r.ok ? r.target + (state.profile.addSteps ? Math.round(stepsKcal(stepsOf(k)) / 10) * 10 : 0) : 0; }
+function actsOf(k) { return state.acts[k || day] || []; }
+function actsKcal(k) { return actsOf(k).reduce(function (a, x) { return a + (x.kcal || 0); }, 0); }
+/* Calories « bougées » ajoutées à l'objectif quand l'option du profil est cochée : pas + activités. */
+function moveKcal(k) { return state.profile.addSteps ? stepsKcal(stepsOf(k)) + actsKcal(k) : 0; }
+function dayTarget(r, k) { return r.ok ? r.target + Math.round(moveKcal(k) / 10) * 10 : 0; }
 
 /* ---------- Utilitaires ---------- */
 var $ = function (id) { return document.getElementById(id); };
@@ -137,7 +142,7 @@ function renderJournal() {
   // Bilan : métabolisme de base, dépense estimée, écart du jour
   var bal = $("balance");
   if (r.ok) {
-    var spend = r.tdee + (state.profile.addSteps ? stepsKcal(stepsOf()) : 0);
+    var spend = r.tdee + moveKcal();
     var diff = Math.round(tot.k - spend);
     bal.hidden = false;
     bal.innerHTML = '<div><span>Métabolisme de base</span><b class="num">' + fmt(r.bmr) + '</b></div>' +
@@ -172,10 +177,14 @@ function renderJournal() {
     var copy = !items.length && prevCount ? '<button class="copy-btn" data-copy="' + m.id + '">Reprendre le ' + m.label.toLowerCase() + " de la veille (" + prevCount + " aliment" + (prevCount > 1 ? "s" : "") + ")</button>" : "";
     return '<div class="card"><div class="meal-head"><h2>' + m.label + '</h2><span class="muted num small">' + fmt(sum) + ' kcal</span></div>' +
       (items.length ? '<ul class="items">' + lis + "</ul>" : '<div class="empty">Rien de noté pour l\'instant.</div>') +
-      '<button class="add-btn" data-add="' + m.id + '">+ Ajouter</button>' + copy + "</div>";
+      '<button class="add-btn" data-add="' + m.id + '">+ Ajouter</button>' + copy +
+      (items.length >= 2 ? '<button class="copy-btn" data-savemeal="' + m.id + '">Garder ce repas dans mes favoris</button>' : "") + "</div>";
   }).join("");
+  runHooks("journal");
   if (window.App && typeof window.App.afterJournal === "function") window.App.afterJournal();
 }
+var hooks = { journal: [], progress: [], recipes: [] };
+function runHooks(n) { hooks[n].forEach(function (fn) { try { fn(); } catch (e) { if (window.console) console.error(e); } }); }
 $("prevDay").onclick = function () { day = shift(day, -1); renderJournal(); };
 $("nextDay").onclick = function () { if (day < todayKey()) { day = shift(day, 1); renderJournal(); } };
 $("goProfile").onclick = function () { location.hash = "#profil"; };
@@ -194,6 +203,14 @@ $("meals").addEventListener("click", function (e) {
     leaveExample();
     state.days[day] = (state.days[day] || []).concat(src.map(function (x) { return Object.assign({}, x, { id: newId() }); }));
     save(); renderJournal(); toast("Repas repris de la veille"); return;
+  }
+  var sm = e.target.closest("[data-savemeal]");
+  if (sm) {
+    var its = entries().filter(function (x) { return x.meal === sm.dataset.savemeal; });
+    var label = its.slice(0, 2).map(function (x) { return x.name; }).join(", ") + (its.length > 2 ? "…" : "");
+    state.meals.unshift({ id: "r" + newId(), name: label, items: its.map(function (x) { var c = Object.assign({}, x); delete c.id; delete c.meal; return c; }) });
+    state.meals = state.meals.slice(0, 30);
+    save(); toast("Repas gardé. Retrouve-le dans « Ajouter »"); return;
   }
   var add = e.target.closest("[data-add]");
   if (add) openSheet(add.dataset.add);
@@ -263,6 +280,7 @@ function renderProgress() {
     ? "Moyenne " + fmt(avg) + " kcal sur " + logged.length + " jour" + (logged.length > 1 ? "s" : "") + " noté" + (logged.length > 1 ? "s" : "") + (r.ok ? ", pour un objectif de " + fmt(r.target) + " kcal." : ".")
     : "Aucun repas noté cette semaine.";
   $("weekChart").innerHTML = weekChart(days7, totals, r.ok ? r.target : 0);
+  runHooks("progress");
 }
 function weightChart(keys) {
   var W = 340, H = 150, L = 34, R = 10, T = 10, B = 22;
@@ -352,7 +370,17 @@ function renderResults() {
     return '<li><span style="min-width:0"><b>' + esc(f.name) + '</b><br><span class="small muted num">' + fmt(f.kcal) + " kcal / 100 g" + (f.barcode ? " · " + esc(f.barcode) : "") +
       '</span></span><button class="icon-btn" data-mfdel="' + f.id + '" aria-label="Supprimer ' + esc(f.name) + '"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></li>';
   }).join("") : '<li class="empty">Aucun pour l\'instant. Scanne un code-barres pour en ajouter.</li>';
+  $("myMealsList").innerHTML = state.meals.length ? state.meals.map(function (m) {
+    return '<li><span style="min-width:0"><b>' + esc(m.name) + '</b><br><span class="small muted num">' + m.items.length + " aliments · " + fmt(mealKcal(m)) +
+      ' kcal</span></span><button class="icon-btn" data-mealdel="' + m.id + '" aria-label="Supprimer ' + esc(m.name) + '"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></li>';
+  }).join("") : '<li class="empty">Aucun pour l\'instant. Dans le journal, touche « Garder ce repas dans mes favoris ».</li>';
 }
+function mealKcal(m) { return m.items.reduce(function (a, x) { return a + x.kcal; }, 0); }
+$("myMealsList").addEventListener("click", function (e) {
+  var b = e.target.closest("[data-mealdel]");
+  if (!b) return;
+  state.meals = state.meals.filter(function (m) { return m.id !== b.dataset.mealdel; }); save(); renderResults();
+});
 document.querySelectorAll("#sexSeg button").forEach(function (b) { b.onclick = function () { state.profile.sex = b.dataset.v; onProfile(); fillProfileForm(); }; });
 ["age", "height", "weight", "bodyfat", "activity", "goal"].forEach(function (id) {
   $(id).addEventListener("input", function () { state.profile[id] = $(id).value; onProfile(); });
@@ -375,10 +403,10 @@ $("myFoodsList").addEventListener("click", function (e) {
   state.myFoods = state.myFoods.filter(function (f) { return f.id !== b.dataset.mfdel; }); save(); renderResults();
 });
 function wipeHandler() {
-  $("wipeArea").innerHTML = '<p class="small" style="margin:0 0 10px">Le profil, l\'historique des repas, les pesées et tes aliments enregistrés seront supprimés de cet appareil.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn danger" id="wipeYes">Oui, tout effacer</button><button class="btn ghost" id="wipeNo">Annuler</button></div>';
+  $("wipeArea").innerHTML = '<p class="small" style="margin:0 0 10px">Le profil, l\'historique des repas, les pesées, tes aliments, tes favoris et tes activités seront supprimés de cet appareil.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn danger" id="wipeYes">Oui, tout effacer</button><button class="btn ghost" id="wipeNo">Annuler</button></div>';
   $("wipeYes").onclick = function () {
     try { localStorage.removeItem(KEY); } catch (e) {}
-    state = { example: false, profile: { sex: "f", age: "", height: "", weight: "", bodyfat: "", activity: "1.375", goal: "0", stepGoal: 8000, addSteps: false }, days: {}, myFoods: [], weights: {}, steps: {}, water: {} };
+    state = freshState();
     save(); resetWipe(); fillProfileForm(); renderResults(); toast("Données effacées");
   };
   $("wipeNo").onclick = resetWipe;
@@ -387,7 +415,7 @@ function resetWipe() { $("wipeArea").innerHTML = '<button class="btn ghost" id="
 $("wipeBtn").onclick = wipeHandler;
 
 /* ---------- Vues ---------- */
-var VIEWS = ["journal", "progres", "profil"];
+var VIEWS = ["journal", "recettes", "progres", "profil"];
 function route() {
   var v = location.hash.slice(1);
   if (VIEWS.indexOf(v) < 0) v = "journal";
@@ -398,6 +426,7 @@ function route() {
   $("datenav").style.visibility = v === "journal" ? "visible" : "hidden";
   if (v === "journal") renderJournal();
   else if (v === "progres") renderProgress();
+  else if (v === "recettes") runHooks("recipes");
   else { fillProfileForm(); renderResults(); updateSaveBtn(); }
   window.scrollTo(0, 0);
 }
@@ -411,11 +440,13 @@ var picked = null, mode = "search", aiCtl = null;
 function setMode(m) {
   mode = m;
   document.querySelectorAll("#modeTabs button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.v === m)); });
-  ["search", "barcode", "photo", "manual"].forEach(function (n) { $("mode-" + n).hidden = n !== m; });
-  $("qtyStep").hidden = true;
+  ["search", "barcode", "photo", "voice", "manual"].forEach(function (n) { $("mode-" + n).hidden = n !== m; });
+  $("qtyStep").hidden = true; $("phResult").hidden = true;
+  stopDictation();
   if (aiCtl) { aiCtl.abort(); aiCtl = null; }
   if (m === "barcode") resetBarcode();
   if (m === "photo") resetPhoto();
+  if (m === "voice") resetVoice();
 }
 document.querySelectorAll("#modeTabs button").forEach(function (b) { b.onclick = function () { setMode(b.dataset.v); }; });
 
@@ -433,11 +464,16 @@ function recentFoods() {
   }
   return out;
 }
+function isFav(f) { return !!f && state.favs.indexOf(f.id) > -1; }
+function favFoods() { return state.favs.map(findFood).filter(Boolean); }
+function mealBtn(m) { return '<li><button type="button" data-meal="' + m.id + '"><span class="fname">' + esc(m.name) + '</span><span class="fk num">' + m.items.length + " aliments · " + fmt(mealKcal(m)) + " kcal</span></button></li>"; }
 function foodBtn(f) { return '<li><button type="button" data-food="' + f.id + '"><span class="fname">' + esc(f.name) + '</span><span class="fk num">' + fmt(f.kcal) + " kcal / 100 g</span></button></li>"; }
 function renderFoods() {
   var q = norm($("foodSearch").value.trim()), html = "";
   if (!q) {
-    var rec = recentFoods();
+    var rec = recentFoods(), favs = favFoods();
+    if (favs.length) html += '<li class="group">★ Mes favoris</li>' + favs.map(foodBtn).join("");
+    if (state.meals.length) html += '<li class="group">Mes repas</li>' + state.meals.map(mealBtn).join("");
     if (rec.length) html += '<li class="group">Récents</li>' + rec.map(foodBtn).join("");
     if (state.myFoods.length) html += '<li class="group">Mes aliments</li>' + state.myFoods.map(foodBtn).join("");
     var g = "";
@@ -485,7 +521,34 @@ $("offList").addEventListener("click", function (e) {
   var f = offResults.find(function (x) { return x.id === b.dataset.food; });
   if (f) pick(f);
 });
-$("foodList").addEventListener("click", function (e) { var b = e.target.closest("[data-food]"); if (b) pick(findFood(b.dataset.food)); });
+$("foodList").addEventListener("click", function (e) {
+  var mb = e.target.closest("[data-meal]");
+  if (mb) {
+    var m = state.meals.find(function (x) { return x.id === mb.dataset.meal; });
+    if (!m) return;
+    var meal = $("mealSel").value;
+    pushEntries(m.items.map(function (x) { return Object.assign({}, x, { id: newId(), meal: meal }); }));
+    closeSheet(); renderJournal(); toast("Repas ajouté"); return;
+  }
+  var b = e.target.closest("[data-food]"); if (b) pick(findFood(b.dataset.food));
+});
+function updateFavBtn() {
+  var on = isFav(picked);
+  $("favBtn").setAttribute("aria-pressed", String(on));
+  $("favBtn").textContent = on ? "★ Favori" : "☆ Favori";
+}
+$("favBtn").onclick = function () {
+  if (!picked) return;
+  if (picked.fromOff) {
+    // Un produit du commerce mis en favori est d'abord gardé dans « Mes aliments »
+    var keep = Object.assign({}, picked); delete keep.fromOff; keep.id = "m" + newId();
+    state.myFoods = state.myFoods.filter(function (x) { return !(keep.barcode && x.barcode === keep.barcode); });
+    state.myFoods.unshift(keep); picked = keep;
+  }
+  var i = state.favs.indexOf(picked.id);
+  if (i > -1) state.favs.splice(i, 1); else state.favs.unshift(picked.id);
+  save(); updateFavBtn(); toast(i > -1 ? "Retiré des favoris" : "Ajouté aux favoris");
+};
 
 /* Quantité : en grammes ou en portions (1 pomme, 1 tranche…) */
 function unitsOf(f) {
@@ -503,6 +566,7 @@ function pick(f) {
   $("unit").innerHTML = units.map(function (u, i) { return '<option value="' + i + '">' + esc(u[0]) + "</option>"; }).join("");
   if (units.length > 1) { $("unit").value = "1"; $("amount").value = 1; }
   else { $("unit").value = "0"; $("amount").value = 100; }
+  updateFavBtn();
   updatePreview();
 }
 function currentGrams() {
@@ -666,16 +730,7 @@ $("phAnalyze").onclick = async function () {
     if (ctl !== aiCtl) return;
     if (!r.items.length) { statusBox($("phStatus"), "err", "Aucun aliment reconnu sur cette photo. Essaie une photo plus nette, prise du dessus."); return; }
     statusBox($("phStatus"), "", "");
-    aiItems = r.items.map(function (it) {
-      var g = it.grams || 100;
-      return { name: it.name, grams: it.grams, base: { g: g, kcal: it.kcal, p: it.p, c: it.c, f: it.f }, kcal: Math.round(it.kcal), p: it.p, c: it.c, f: it.f };
-    });
-    var pill = $("phConfidence");
-    pill.textContent = "Fiabilité " + r.confidence;
-    pill.className = "pill " + (r.confidence === "bonne" ? "ok" : r.confidence === "faible" ? "warn" : "");
-    $("phNote").textContent = r.note || "";
-    renderAiRows();
-    $("phResult").hidden = false;
+    showAiResult(r, "photo");
     btn.textContent = "Relancer l'analyse";
   } catch (e) {
     if (ctl !== aiCtl) return;
@@ -685,6 +740,20 @@ $("phAnalyze").onclick = async function () {
     if (ctl === aiCtl) { aiCtl = null; btn.disabled = false; }
   }
 };
+var aiSource = "photo";
+function showAiResult(r, source) {
+  aiSource = source;
+  aiItems = r.items.map(function (it) {
+    var g = it.grams || 100;
+    return { name: it.name, grams: it.grams, base: { g: g, kcal: it.kcal, p: it.p, c: it.c, f: it.f }, kcal: Math.round(it.kcal), p: it.p, c: it.c, f: it.f };
+  });
+  var pill = $("phConfidence");
+  pill.textContent = "Fiabilité " + r.confidence;
+  pill.className = "pill " + (r.confidence === "bonne" ? "ok" : r.confidence === "faible" ? "warn" : "");
+  $("phNote").textContent = r.note || "";
+  renderAiRows();
+  $("phResult").hidden = false;
+}
 function renderAiRows() {
   $("phRows").innerHTML = aiItems.map(function (it, i) {
     return '<div class="ai-row" data-i="' + i + '">' +
@@ -729,11 +798,72 @@ $("phAddAll").onclick = function () {
   var meal = $("mealSel").value;
   var list = aiItems.filter(function (it) { return it.kcal > 0; }).map(function (it) {
     return { id: newId(), meal: meal, name: (it.name || "Aliment").trim(), grams: Math.round(it.grams) || 0, kcal: Math.round(it.kcal),
-      p: +it.p.toFixed(1), c: +it.c.toFixed(1), f: +it.f.toFixed(1), source: "photo" };
+      p: +it.p.toFixed(1), c: +it.c.toFixed(1), f: +it.f.toFixed(1), source: aiSource };
   });
   if (!list.length) return;
   pushEntries(list);
   closeSheet(); renderJournal(); toast(list.length + " aliment" + (list.length > 1 ? "s" : "") + " ajouté" + (list.length > 1 ? "s" : ""));
+};
+
+/* Dicter ou décrire un repas */
+var SR = window.SpeechRecognition || window.webkitSpeechRecognition, recog = null;
+function stopDictation() {
+  if (recog) { try { recog.stop(); } catch (e) {} recog = null; }
+  var b = $("vcMic"); if (b) { b.setAttribute("aria-pressed", "false"); b.textContent = "Dicter"; }
+}
+function resetVoice() {
+  aiItems = [];
+  $("vcText").value = ""; statusBox($("vcStatus"), "", "");
+  $("vcMic").hidden = !SR;
+  $("vcHint").textContent = SR ? "Touche « Dicter » et parle, ou écris ton repas."
+    : "Écris ton repas, ou touche le micro de ton clavier pour le dicter.";
+  AI.available().then(function (ok) {
+    $("vcAnalyze").hidden = !ok; $("vcText").disabled = !ok;
+    if (!ok) { $("vcMic").hidden = true; statusBox($("vcStatus"), "err", AI.errorText({ code: "unavailable" })); }
+  });
+}
+$("vcMic").onclick = function () {
+  if (recog) { stopDictation(); return; }
+  var btn = this, base = $("vcText").value.trim();
+  try {
+    recog = new SR();
+    recog.lang = "fr-FR"; recog.interimResults = true; recog.continuous = true;
+    recog.onresult = function (ev) {
+      var t = "";
+      for (var i = 0; i < ev.results.length; i++) t += ev.results[i][0].transcript;
+      $("vcText").value = (base ? base + " " : "") + t.trim();
+    };
+    recog.onerror = function (ev) {
+      if (ev.error === "not-allowed" || ev.error === "service-not-allowed") statusBox($("vcStatus"), "err", "Le micro n'est pas autorisé. Écris ton repas, ou utilise le micro de ton clavier.");
+      stopDictation();
+    };
+    recog.onend = function () { if (recog) stopDictation(); };
+    recog.start();
+    btn.setAttribute("aria-pressed", "true"); btn.textContent = "Arrêter";
+    statusBox($("vcStatus"), "", "");
+  } catch (e) { stopDictation(); }
+};
+$("vcAnalyze").onclick = async function () {
+  var text = $("vcText").value.trim();
+  if (text.length < 3) { $("vcText").focus(); toast("Décris d'abord ton repas"); return; }
+  stopDictation();
+  if (aiCtl) aiCtl.abort();
+  var ctl = aiCtl = new AbortController(), btn = this;
+  btn.disabled = true; $("phResult").hidden = true;
+  statusBox($("vcStatus"), "busy", "L'IA lit ton repas… (5 à 30 secondes)");
+  try {
+    var r = await AI.describeMeal(text, ctl.signal);
+    if (ctl !== aiCtl) return;
+    if (!r.items.length) { statusBox($("vcStatus"), "err", "Je n'ai pas reconnu d'aliment. Essaie par exemple : « un bol de riz, du poulet et une pomme »."); return; }
+    statusBox($("vcStatus"), "", "");
+    showAiResult(r, "voice");
+  } catch (e) {
+    if (ctl !== aiCtl) return;
+    var msg = AI.errorText(e);
+    if (msg) statusBox($("vcStatus"), "err", msg);
+  } finally {
+    if (ctl === aiCtl) { aiCtl = null; btn.disabled = false; }
+  }
 };
 
 /* Libre */
@@ -745,14 +875,15 @@ $("addManual").onclick = function () {
   closeSheet(); renderJournal(); toast(name + " ajouté");
 };
 
-function openSheet(meal) {
+function openSheet(meal, startMode) {
   $("mealSel").value = meal; picked = null;
   $("foodSearch").value = ""; $("offBlock").hidden = true;
   ["mName", "mKcal", "mP", "mC", "mF"].forEach(function (id) { $(id).value = ""; });
-  setMode("search"); renderFoods();
+  setMode(typeof startMode === "string" ? startMode : "search"); renderFoods();
   if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
 }
 function closeSheet() {
+  stopDictation();
   if (aiCtl) { aiCtl.abort(); aiCtl = null; }
   if (dlg.close) dlg.close(); else dlg.removeAttribute("open");
 }
@@ -767,7 +898,12 @@ window.App = {
   getState: function () { return state; },
   save: save, keyOf: keyOf, toast: toast, stepsOf: stepsOf, leaveExampleKeepToday: leaveExampleKeepToday,
   refresh: function () { if (!$("view-journal").hidden) renderJournal(); },
-  afterJournal: null
+  afterJournal: null,
+  /* pour js/plus.js (recettes, coach, activités, habitudes) */
+  hooks: hooks, MEALS: MEALS, FOODS: FOODS, $: $, fmt: fmt, fmt1: fmt1, esc: esc, newId: newId, shift: shift, parseKey: parseKey, todayKey: todayKey,
+  day: function () { return day; }, entries: entries, dayTotal: dayTotal, savedCalc: savedCalc, dayTarget: dayTarget,
+  waterOf: waterOf, actsOf: actsOf, actsKcal: actsKcal, stepsKcal: stepsKcal, pushEntries: pushEntries, renderJournal: renderJournal,
+  statusBox: statusBox, openSheet: openSheet
 };
 
 route();

@@ -53,6 +53,12 @@
       <div class="balance" id="balance"></div>
     </div>
 
+    <div class="card coach" id="coachCard" hidden>
+      <div class="coach-head"><span class="eyebrow">Le conseil du coach</span><span class="pill" id="streakPill" hidden></span></div>
+      <p id="coachTip"></p>
+      <button class="mini" id="coachIdea" type="button" hidden>Voir des idées de recettes</button>
+    </div>
+
     <div class="trackers">
       <div class="card tracker">
         <div class="tracker-head"><span class="eyebrow">Pas</span><span class="small muted num" id="stepsGoalLbl"></span></div>
@@ -78,7 +84,26 @@
       </div>
     </div>
 
+    <div class="card">
+      <div class="meal-head"><h2>Activités</h2><span class="muted num small" id="actsTotal"></span></div>
+      <ul class="items" id="actsList"></ul>
+      <button class="add-btn" id="actAdd" type="button">+ Ajouter une activité</button>
+    </div>
+
     <div class="stack" id="meals"></div>
+  </section>
+
+  <!-- RECETTES -->
+  <section id="view-recettes" class="stack" hidden>
+    <div class="card stack">
+      <div>
+        <h1 style="font-size:1.35rem">Recettes</h1>
+        <p class="muted small" style="margin:4px 0 0" id="recIntro">Des idées simples, avec les calories d'une portion.</p>
+      </div>
+      <div class="chips" id="recFilters" role="group" aria-label="Filtrer les recettes"></div>
+      <label class="check"><input type="checkbox" id="recFit"> Seulement celles qui tiennent dans ce qu'il me reste aujourd'hui</label>
+    </div>
+    <div class="recipes" id="recList"></div>
   </section>
 
   <!-- PROGRÈS -->
@@ -105,6 +130,31 @@
       </div>
       <div id="weekChart"></div>
       <div class="legend"><span><i style="background:var(--accent)"></i>Dans l'objectif</span><span><i style="background:var(--warm)"></i>Au-dessus</span><span><i style="background:var(--muted);height:2px;vertical-align:3px"></i>Objectif</span></div>
+    </div>
+
+    <div class="card stack">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+        <h2 style="font-size:1.05rem">Mes habitudes</h2>
+        <div class="seg" id="habSeg" role="group" aria-label="Période" style="min-width:170px">
+          <button type="button" data-v="7" aria-pressed="true">7 jours</button>
+          <button type="button" data-v="30" aria-pressed="false">30 jours</button>
+        </div>
+      </div>
+      <div class="stats" id="habStats"></div>
+      <div id="habMacros"></div>
+      <div id="habMeals"></div>
+      <div id="habTop"></div>
+      <div class="badges" id="habBadges"></div>
+    </div>
+
+    <div class="card stack">
+      <div>
+        <h2 style="font-size:1.05rem">Le bilan du coach</h2>
+        <p class="muted small" style="margin:4px 0 0">L'IA lit tes 7 derniers jours (seulement des chiffres, sans ton nom) et te donne un bilan et des conseils.</p>
+      </div>
+      <button class="btn" id="coachRun" type="button">Demander mon bilan de la semaine</button>
+      <div id="coachStatus" hidden></div>
+      <div id="coachOut" class="stack" style="gap:10px" hidden></div>
     </div>
   </section>
 
@@ -149,8 +199,8 @@
         </select>
       </div>
       <div class="field"><label for="stepGoal">Objectif de pas par jour</label><input id="stepGoal" type="number" inputmode="numeric" min="1000" max="40000" step="500"></div>
-      <label class="check"><input type="checkbox" id="addSteps"> Ajouter les calories de mes pas à mon objectif du jour</label>
-      <p class="hint" style="margin:-6px 0 0">Coche-le seulement avec le niveau « Sédentaire », sinon la marche est comptée deux fois.</p>
+      <label class="check"><input type="checkbox" id="addSteps"> Ajouter les calories de mes pas et de mes activités à mon objectif du jour</label>
+      <p class="hint" style="margin:-6px 0 0">Coche-le seulement avec le niveau « Sédentaire », sinon la marche et le sport sont comptés deux fois.</p>
       <p class="hint" id="profileError" hidden></p>
       <button class="btn" id="saveProfile" type="button">Enregistrer mon profil</button>
     </div>
@@ -175,6 +225,14 @@
 
     <div class="card stack">
       <div>
+        <h2 style="font-size:1.05rem">Mes repas favoris</h2>
+        <p class="muted small" style="margin:4px 0 0">Des repas entiers à remettre dans le journal en un geste.</p>
+      </div>
+      <ul class="wlist" id="myMealsList"></ul>
+    </div>
+
+    <div class="card stack">
+      <div>
         <h2 style="font-size:1.05rem">Mes données</h2>
         <p class="muted small" style="margin:4px 0 0">Tout est enregistré uniquement sur cet appareil.</p>
       </div>
@@ -187,6 +245,7 @@
 <nav class="nav" aria-label="Navigation">
   <div class="wrap">
     <a href="#journal" id="tab-journal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16M4 12h16M4 19h10"/></svg>Journal</a>
+    <a href="#recettes" id="tab-recettes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v8a3 3 0 0 0 6 0V3M9 3v18M17 3c-2 2-2.5 5-2.5 8H17v10"/></svg>Recettes</a>
     <a href="#progres" id="tab-progres"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/></svg>Progrès</a>
     <a href="#profil" id="tab-profil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Profil</a>
   </div>
@@ -205,6 +264,7 @@
         <button type="button" data-v="search" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>Chercher</button>
         <button type="button" data-v="barcode" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6v12M7 6v12M11 6v12M14 6v12M17 6v12M20 6v12"/></svg>Code-barres</button>
         <button type="button" data-v="photo" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Photo IA</button>
+        <button type="button" data-v="voice" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>Dicter</button>
         <button type="button" data-v="manual" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>Libre</button>
       </div>
 
@@ -266,16 +326,29 @@
         <div class="field" id="phHintField" hidden><label for="phHint">Précisions (facultatif)</label><input id="phHint" type="text" placeholder="ex. sauce à part, assiette de 26 cm, 2 cuillères d'huile"></div>
         <button class="btn" id="phAnalyze" hidden>Analyser la photo</button>
         <div id="phStatus" hidden></div>
-        <div id="phResult" class="stack" style="gap:10px" hidden>
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-            <div class="eyebrow">Estimation à vérifier</div>
-            <span class="pill" id="phConfidence"></span>
-          </div>
-          <div class="ai-rows" id="phRows"></div>
-          <p class="hint" id="phNote"></p>
-          <div class="total-line"><span>Total</span><span class="num" id="phTotal">0 kcal</span></div>
-          <button class="btn" id="phAddAll">Ajouter au journal</button>
+      </div>
+
+      <!-- Dicter -->
+      <div id="mode-voice" class="stack" style="gap:12px" hidden>
+        <p class="small muted" style="margin:0" id="vcHint"></p>
+        <div class="field"><label for="vcText">Ce que j'ai mangé</label><textarea id="vcText" rows="3" maxlength="600" placeholder="ex. deux œufs au plat, une tranche de pain complet et un café au lait"></textarea></div>
+        <div class="capture">
+          <button class="btn" id="vcAnalyze" type="button">Calculer</button>
+          <button class="btn ghost" id="vcMic" type="button" aria-pressed="false" hidden>Dicter</button>
         </div>
+        <div id="vcStatus" hidden></div>
+      </div>
+
+      <!-- Résultat de l'IA (photo ou repas dicté), à vérifier avant d'ajouter -->
+      <div id="phResult" class="stack" style="gap:10px" hidden>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+          <div class="eyebrow">Estimation à vérifier</div>
+          <span class="pill" id="phConfidence"></span>
+        </div>
+        <div class="ai-rows" id="phRows"></div>
+        <p class="hint" id="phNote"></p>
+        <div class="total-line"><span>Total</span><span class="num" id="phTotal">0 kcal</span></div>
+        <button class="btn" id="phAddAll">Ajouter au journal</button>
       </div>
 
       <!-- Libre -->
@@ -294,7 +367,10 @@
       <div id="qtyStep" class="stack" style="gap:12px" hidden>
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
           <div class="picked" id="pickedName"></div>
-          <button class="btn ghost" id="changeFood" style="min-height:34px;padding:6px 10px">Changer</button>
+          <span style="display:flex;gap:6px;flex-shrink:0">
+            <button class="btn ghost" id="favBtn" type="button" aria-pressed="false" style="min-height:34px;padding:6px 10px">☆ Favori</button>
+            <button class="btn ghost" id="changeFood" style="min-height:34px;padding:6px 10px">Changer</button>
+          </span>
         </div>
         <div class="grid2">
           <div class="field"><label for="amount">Quantité</label><input id="amount" type="number" inputmode="decimal" min="0.25" step="0.25" max="3000"></div>
@@ -308,14 +384,41 @@
   </div>
 </dialog>
 
+<dialog id="recDialog" aria-labelledby="recTitle">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2 id="recTitle" style="font-size:1.15rem"></h2>
+      <button class="icon-btn" id="recClose" aria-label="Fermer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="sheet-body" id="recBody"></div>
+  </div>
+</dialog>
+
+<dialog id="actDialog" aria-labelledby="actTitle">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h2 id="actTitle" style="font-size:1.15rem">Ajouter une activité</h2>
+      <button class="icon-btn" id="actClose" aria-label="Fermer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="sheet-body">
+      <div class="field"><label for="actType">Activité</label><select id="actType"></select></div>
+      <div class="field"><label for="actMin">Durée (minutes)</label><input id="actMin" type="number" inputmode="numeric" min="1" max="600" value="45"></div>
+      <div class="preview"><span class="k num" id="actKcal">0 kcal</span><span class="small muted" id="actNote"></span></div>
+      <button class="btn" id="actSave" type="button">Ajouter au journal</button>
+    </div>
+  </div>
+</dialog>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="js/foods.js"></script>
+<script src="js/recipes.js"></script>
 <script src="js/config.js"></script>
 <script src="js/ai.js"></script>
 <script src="js/barcode.js"></script>
 <script src="js/vendor/capacitor.js"></script>
 <script src="js/app.js"></script>
+<script src="js/plus.js"></script>
 <script src="js/native.js"></script>
 </body>
 </html>

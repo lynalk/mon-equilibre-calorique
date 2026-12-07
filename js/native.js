@@ -16,8 +16,7 @@
   /* ---------- Photo IA ---------- */
   AI.available().then(function (ok) {
     if (ok) return;
-    var b = document.querySelector('#modeTabs button[data-v="photo"]');
-    if (b) b.hidden = true;
+    document.querySelectorAll('#modeTabs button[data-v="photo"], #modeTabs button[data-v="voice"]').forEach(function (b) { b.hidden = true; });
     $("modeTabs").classList.add("tabs3");
   });
 
