@@ -57,7 +57,7 @@ npm run ios      # copie le code web dans le projet iOS (npm run android pour An
 open ios/App/App.xcodeproj
 ```
 
-Icône et écran de démarrage : sources dans `assets/`, régénérés avec `npx capacitor-assets generate`. Identifiant de l'appli : `fr.lereformerbylk.monequilibre`. Page de confidentialité : `confidentialite.html` (aussi en ligne sur GitHub Pages, adresse demandée par Apple et Google).
+Icône et écran de démarrage : sources dans `assets/`, régénérés avec `npx capacitor-assets generate`. Identifiant iOS : `fr.lereformerbylk.monequilibre.app` (équipe Apple BGPY794K7F ; l'ancien identifiant sans `.app` est resté lié à l'équipe gratuite). Android garde `fr.lereformerbylk.monequilibre`. Page de confidentialité : `confidentialite.html` (aussi en ligne sur GitHub Pages, adresse demandée par Apple et Google).
 
 ## Structure
 
