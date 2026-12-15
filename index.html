@@ -130,6 +130,8 @@
       <button class="btn" id="bOpen" type="button">Ajouter un bilan</button>
       <button class="btn ghost" id="bHealth" type="button" hidden></button>
       <div class="stack bilan-form" id="bForm" hidden>
+        <label class="btn ghost bscan" id="bScanLbl" hidden>Lire une photo ou un PDF<input id="bScan" type="file" accept="image/*,application/pdf" hidden></label>
+        <div id="bScanStatus" hidden></div>
         <div class="field"><label for="bDate">Date</label><input id="bDate" type="date"></div>
         <div class="grid2">
           <div class="field"><label for="bWeight">Poids (kg)</label><input id="bWeight" type="number" inputmode="decimal" step="0.1"></div>

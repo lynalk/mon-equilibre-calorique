@@ -49,6 +49,9 @@
     var bf = lastWith(list, "fat");
     if (bf) { p.bodyfat = String(bf.fat); p.bodyfatFrom = bf.id; }
     else if (p.bodyfatFrom) { p.bodyfat = ""; delete p.bodyfatFrom; }
+    // Métabolisme mesuré : seulement celui du bilan le plus récent (un vieux chiffre ne vaut plus après un changement de poids)
+    var lastB = list[list.length - 1];
+    if (lastB && lastB.bmr != null) p.bmrMeasured = lastB.bmr; else delete p.bmrMeasured;
   }
   /* Ajoute ou remplace le bilan du jour. Renvoie false si rien n'a changé. */
   function upsert(b) {
@@ -133,7 +136,8 @@
     $("bDate").value = A.todayKey(); $("bDate").max = A.todayKey();
     FIELDS.forEach(function (f) { $(f[1]).value = ""; });
     var w = st().profile.weight; if (w) $("bWeight").value = w;
-    $("bError").hidden = true; document.querySelector("#bForm details").open = false;
+    $("bError").hidden = true; $("bScanStatus").hidden = true; document.querySelector("#bForm details").open = false;
+    AI.available().then(function (ok) { $("bScanLbl").hidden = !ok; });
     render(); $("bFat").focus();
   }
   function num(id) { var v = String($(id).value).replace(",", ".").trim(); return v === "" ? null : parseFloat(v); }
@@ -165,6 +169,34 @@
     var after = A.savedCalc();
     A.toast(after.ok && before.ok && after.target !== before.target ? "Bilan enregistré. Nouvel objectif : " + fmt(after.target) + " kcal" : "Bilan enregistré");
   }
+  /* Lecture d'un bilan en photo, capture d'écran ou PDF par l'IA : elle remplit les cases, la personne relit. */
+  var scanCtl = null;
+  $("bScan").addEventListener("change", async function () {
+    var file = this.files[0]; this.value = "";
+    if (!file) return;
+    var box = $("bScanStatus");
+    if (scanCtl) scanCtl.abort();
+    scanCtl = new AbortController();
+    A.statusBox(box, "busy", "Lecture du bilan…");
+    try {
+      var r = await AI.readBilan(file, scanCtl.signal);
+      if (!r.readable) { A.statusBox(box, "err", "Bilan illisible. Essaie une photo plus nette, ou tape les chiffres."); return; }
+      var extra = false;
+      FIELDS.forEach(function (f) {
+        var v = r[f[0]];
+        if (v == null || !(v >= f[4] && v <= f[5])) return;
+        $(f[1]).value = f[0] === "bmr" ? Math.round(v) : r1(v);
+        if (f[0] !== "weight" && f[0] !== "fat") extra = true;
+      });
+      if (r.date && r.date <= A.todayKey()) $("bDate").value = r.date;
+      if (extra) document.querySelector("#bForm details").open = true;
+      A.statusBox(box, "ok", "Vérifie les chiffres, puis enregistre.");
+    } catch (e) {
+      var t = AI.errorText(e);
+      if (t) A.statusBox(box, "err", e && e.code === "daily_limit" ? "Tu as déjà lu " + (e.limit || 3) + " bilans aujourd'hui. Tape les chiffres, ou réessaie demain." : t); else box.hidden = true;
+    }
+  });
+  $("bCancel").addEventListener("click", function () { if (scanCtl) scanCtl.abort(); });
   $("bOpen").onclick = openForm;
   $("bCancel").onclick = function () { editing = false; render(); };
   $("bSave").onclick = saveForm;

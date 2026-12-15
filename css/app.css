@@ -294,3 +294,5 @@ textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .chips button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
 .blist li{font-size:.95rem}
 @media (max-width:380px){#bStats{grid-template-columns:1fr 1fr 1fr}}
+.bscan[hidden]{display:none}
+.bscan{display:flex;align-items:center;justify-content:center;cursor:pointer}

@@ -14,6 +14,7 @@ ALLOWED_ORIGINS = "https://lynalk.github.io,capacitor://localhost,https://localh
 MODEL = "claude-haiku-5-5"
 # Limites par jour (heure de Paris). Change le chiffre entre guillemets pour les ajuster.
 DAILY_PHOTOS = "4"    # photos IA par appareil
+DAILY_BILANS = "3"    # bilans corporels lus (photo ou PDF) par appareil
 DAILY_TEXTS = "20"    # repas dictés et bilans du coach par appareil
 DAILY_TOTAL = "500"   # toutes les analyses, tous utilisateurs confondus : ton plafond de dépense
 
