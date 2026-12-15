@@ -226,7 +226,8 @@
       sum.k += t.k; sum.p += t.p; sum.c += t.c; sum.f += t.f;
       if (r.ok && t.k <= A.dayTarget(r, k)) inTarget++;
       A.entries(k).forEach(function (e) {
-        byMeal[e.meal] = (byMeal[e.meal] || 0) + e.kcal;
+        var slot = A.MEALS.some(function (m) { return m.id === e.meal; }) ? e.meal : A.DAY_SLOT.id;
+        byMeal[slot] = (byMeal[slot] || 0) + e.kcal;
         counts[e.name] = (counts[e.name] || 0) + 1;
       });
     });
@@ -253,7 +254,7 @@
         '<div class="split" role="img" aria-label="Répartition protéines, glucides, lipides"><span style="width:' + pc(kp) + '%;background:var(--prot)"></span><span style="width:' + pc(kc) + '%;background:var(--gluc)"></span><span style="width:' + pc(kf) + '%;background:var(--lip)"></span></div>' +
         '<div class="legend" style="margin-top:8px"><span><i style="background:var(--prot)"></i>Protéines ' + pc(kp) + " % · " + fmt(sum.p / n) + ' g/j</span><span><i style="background:var(--gluc)"></i>Glucides ' + pc(kc) + " % · " + fmt(sum.c / n) +
         ' g/j</span><span><i style="background:var(--lip)"></i>Lipides ' + pc(kf) + " % · " + fmt(sum.f / n) + " g/j</span></div>";
-      $("habMeals").innerHTML = '<div class="hab-title">Mes repas</div>' + A.MEALS.map(function (m) {
+      $("habMeals").innerHTML = '<div class="hab-title">Mes repas</div>' + A.MEALS.concat(byMeal[A.DAY_SLOT.id] ? [A.DAY_SLOT] : []).map(function (m) {
         var v = byMeal[m.id] || 0, w = sum.k ? v / sum.k * 100 : 0;
         return '<div class="hab-row"><span>' + m.label + '</span><div class="bar"><span style="width:' + w.toFixed(0) + '%"></span></div><span class="num muted">' + fmt(v / n) + " kcal</span></div>";
       }).join("");
