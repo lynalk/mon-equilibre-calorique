@@ -48,7 +48,11 @@ function load() {
   } catch (e) {}
   return freshState();
 }
-function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+  /* Compte connecté : js/account.js envoie la sauvegarde au serveur un instant plus tard. */
+  if (window.Account) window.Account.changed();
+}
 var state = load();
 var day = todayKey();
 
@@ -417,11 +421,12 @@ $("myFoodsList").addEventListener("click", function (e) {
   state.myFoods = state.myFoods.filter(function (f) { return f.id !== b.dataset.mfdel; }); save(); renderResults();
 });
 function wipeHandler() {
-  $("wipeArea").innerHTML = '<p class="small" style="margin:0 0 10px">Le profil, l\'historique des repas, les pesées, tes aliments, tes favoris et tes activités seront supprimés de cet appareil.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn danger" id="wipeYes">Oui, tout effacer</button><button class="btn ghost" id="wipeNo">Annuler</button></div>';
+  $("wipeArea").innerHTML = '<p class="small" style="margin:0 0 10px">Le profil, l\'historique des repas, les pesées, tes aliments, tes favoris et tes activités seront supprimés' + (window.Account && window.Account.session() ? ' de cet appareil et de ton compte' : ' de cet appareil') + '.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn danger" id="wipeYes">Oui, tout effacer</button><button class="btn ghost" id="wipeNo">Annuler</button></div>';
   $("wipeYes").onclick = function () {
     try { localStorage.removeItem(KEY); } catch (e) {}
     state = freshState();
     save(); resetWipe(); fillProfileForm(); renderResults(); toast("Données effacées");
+    if (window.Welcome) window.Welcome.open();
   };
   $("wipeNo").onclick = resetWipe;
 }
@@ -922,7 +927,9 @@ window.App = {
   hooks: hooks, MEALS: MEALS, DAY_SLOT: DAY_SLOT, FOODS: FOODS, $: $, fmt: fmt, fmt1: fmt1, esc: esc, newId: newId, shift: shift, parseKey: parseKey, todayKey: todayKey,
   day: function () { return day; }, entries: entries, dayTotal: dayTotal, savedCalc: savedCalc, dayTarget: dayTarget,
   waterOf: waterOf, actsOf: actsOf, actsKcal: actsKcal, stepsKcal: stepsKcal, pushEntries: pushEntries, renderJournal: renderJournal,
-  statusBox: statusBox, openSheet: openSheet
+  statusBox: statusBox, openSheet: openSheet,
+  /* pour js/welcome.js (écran d'accueil du premier lancement) */
+  calc: calc, route: route, KEY: KEY
 };
 
 route();

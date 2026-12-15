@@ -106,3 +106,13 @@ Si un jour tu veux tout couper : supprime le secret `ANTHROPIC_API_KEY` dans Clo
 ## Si tu as importé tout le dépôt dans Cloudflare
 
 Si ton Worker a été créé avec **Importer un dépôt** et le répertoire racine `/` (au lieu de `relay`), c'est prévu : le fichier `wrangler.toml` à la racine du dépôt déploie le relais sous le nom `mon-equilibre-calorique`. Chaque modification fusionnée sur `main` le redéploie tout seul.
+
+## Les comptes (e-mail et mot de passe)
+
+Le même Worker garde aussi les comptes de l'appli : rien à installer en plus, et c'est gratuit chez Cloudflare.
+
+- Chaque personne a son casier (Durable Object `Account`) : son e-mail, l'empreinte de son mot de passe et la sauvegarde de ses données.
+- Le mot de passe n'arrive jamais sur le serveur. Après 5 erreurs, le compte est bloqué 15 minutes.
+- « Supprimer mon compte », dans le profil de l'appli, vide le casier tout de suite.
+- Pas encore de « mot de passe oublié » : il faudrait un service d'envoi d'e-mails.
+- Le code est dans `relay/src/accounts.js` (serveur) et `js/account.js` (appli).

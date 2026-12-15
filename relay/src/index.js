@@ -5,6 +5,8 @@
    il ne peut pas servir de passerelle libre vers Claude. */
 import Anthropic from "@anthropic-ai/sdk";
 import { DurableObject } from "cloudflare:workers";
+import { Account, handleAccount } from "./accounts.js";
+export { Account };
 
 const DEFAULT_MODEL = "claude-haiku-5-5"; // le moins cher ; se change avec la variable MODEL
 
@@ -166,6 +168,12 @@ export default {
     }
     if (request.method !== "POST") return reply(405, { error: "method" }, okOrigin);
     if (!okOrigin) return reply(403, { error: "forbidden" }, "");
+    /* Comptes (inscription, connexion, sauvegarde) : voir accounts.js. Aucun appel à Claude, donc aucun coût. */
+    const path = new URL(request.url).pathname;
+    if (path.startsWith("/compte/")) {
+      try { return await handleAccount(path, request, env, (status, body) => reply(status, body, okOrigin)); }
+      catch (e) { console.error("Erreur compte", e && e.message); return reply(500, { error: "server" }, okOrigin); }
+    }
     if (!env.ANTHROPIC_API_KEY) return reply(503, { error: "missing_key" }, okOrigin);
 
     const ip = request.headers.get("CF-Connecting-IP") || "inconnue";

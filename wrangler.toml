@@ -22,9 +22,19 @@ DAILY_TOTAL = "500"   # toutes les analyses, tous utilisateurs confondus : ton p
 name = "QUOTA"
 class_name = "Quota"
 
+# Comptes (gratuit chez Cloudflare) : un casier par personne, avec son e-mail,
+# l'empreinte de son mot de passe et la sauvegarde de ses données.
+[[durable_objects.bindings]]
+name = "ACCOUNTS"
+class_name = "Account"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Quota"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Account"]
 
 [[ratelimits]]
 name = "PHOTO_LIMIT"
