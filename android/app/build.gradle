@@ -7,13 +7,25 @@ android {
         applicationId "fr.lereformerbylk.monequilibre"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
+        // Le numéro monte tout seul à chaque version de test fabriquée par GitHub.
+        versionCode((System.getenv("VERSION_CODE") ?: "1") as Integer)
         versionName "1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    signingConfigs {
+        // Clé réservée aux versions de test (elle est publique, dans le dépôt) : elle sert seulement à ce que
+        // chaque nouvelle version s'installe par-dessus la précédente sans effacer les données.
+        // La version du Play Store sera signée avec une autre clé, privée.
+        debug {
+            storeFile file('test.keystore')
+            storePassword 'monequilibre-test'
+            keyAlias 'test'
+            keyPassword 'monequilibre-test'
         }
     }
     buildTypes {

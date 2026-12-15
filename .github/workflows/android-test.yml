@@ -1,0 +1,58 @@
+# Fabrique la version de test Android (fichier .apk) et la met en téléchargement
+# sur la page « Releases » du dépôt, sous le nom « Version de test Android ».
+name: Android (version de test)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - name: Préparer l'appli web
+        run: |
+          npm ci
+          npm run android
+      - name: Fabriquer l'APK
+        working-directory: android
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/mon-equilibre-test.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mon-equilibre-test
+          path: mon-equilibre-test.apk
+      - name: Mettre l'APK en téléchargement
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          gh release delete android-test --yes --cleanup-tag || true
+          gh release create android-test mon-equilibre-test.apk \
+            --prerelease --target "$SHA" \
+            --title "Version de test Android (n° ${{ github.run_number }})" \
+            --notes "Version de test pour téléphones Android. Touchez « mon-equilibre-test.apk » ci-dessous pour la télécharger, puis ouvrez le fichier pour l'installer."
