@@ -234,8 +234,9 @@
     <div class="card stack">
       <div>
         <h2 style="font-size:1.05rem">Mes données</h2>
-        <p class="muted small" style="margin:4px 0 0">Tout est enregistré uniquement sur cet appareil.</p>
+        <p class="muted small" style="margin:4px 0 0" id="dataWhere">Tout est enregistré uniquement sur cet appareil.</p>
       </div>
+      <div id="accountArea" class="stack"></div>
       <div id="wipeArea"><button class="btn ghost" id="wipeBtn">Effacer toutes mes données</button></div>
       <p class="small" style="margin:6px 0 0"><a href="confidentialite.html">Confidentialité et mentions</a> · Les estimations sont indicatives et ne remplacent pas l'avis d'un professionnel de santé.</p>
     </div>
@@ -418,15 +419,22 @@
     <section id="wStepHello" class="welcome-step">
       <img class="welcome-logo" src="img/logo-reformer.png" alt="Le Reformer by LK" width="240" height="76">
       <p class="welcome-kicker">Mon équilibre</p>
-      <h1>Ton compteur de calories, précis et à ta mesure</h1>
-      <p class="muted">Quelques questions pour calculer ton objectif du jour, puis tu arrives sur ton journal.</p>
-      <div id="wAccount"></div>
-      <button class="btn" id="wStart" type="button">Commencer</button>
+      <h1>Bienvenue</h1>
+      <form id="wAuth" class="welcome-auth" novalidate>
+        <div class="field"><label for="wEmail">E-mail</label><input id="wEmail" type="email" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254"></div>
+        <div class="field"><label for="wPass">Mot de passe</label><input id="wPass" type="password" autocomplete="current-password" maxlength="200" placeholder="8 caractères minimum"></div>
+        <label class="welcome-consent"><input type="checkbox" id="wConsent"><span>J'accepte que mes données (profil, repas, poids) soient sauvegardées sur mon compte. <a href="confidentialite.html">En savoir plus</a></span></label>
+        <div class="status" id="wAuthStatus" role="status" hidden></div>
+        <button class="btn" type="submit" id="wLogin">Se connecter</button>
+        <button class="btn ghost" type="button" id="wSignup">Créer un compte</button>
+        <button class="linkbtn" type="button" id="wSkip">Continuer sans compte</button>
+      </form>
+      <button class="btn" id="wStart" type="button" hidden>Commencer</button>
     </section>
 
     <form id="wStepProfile" class="welcome-step" hidden novalidate>
-      <p class="welcome-kicker">Étape 1 sur 2</p>
-      <h1>Faisons connaissance</h1>
+      <p class="welcome-kicker">1 sur 2</p>
+      <h1>Ton profil</h1>
       <div class="field"><label for="wFirstName">Prénom</label><input id="wFirstName" type="text" autocomplete="given-name" maxlength="40"></div>
       <div class="field">
         <label>Sexe</label>
@@ -448,10 +456,10 @@
     </form>
 
     <form id="wStepGoal" class="welcome-step" hidden novalidate>
-      <p class="welcome-kicker">Étape 2 sur 2</p>
+      <p class="welcome-kicker">2 sur 2</p>
       <h1>Ton objectif</h1>
       <div class="field">
-        <label for="wGoal">Ce que tu veux</label>
+        <label for="wGoal">Objectif</label>
         <select id="wGoal">
           <option value="-500">Perdre environ 0,5 kg par semaine</option>
           <option value="-250">Perdre en douceur (environ 0,25 kg/sem.)</option>
@@ -461,7 +469,7 @@
         </select>
       </div>
       <div class="field">
-        <label for="wActivity">Ton niveau d'activité</label>
+        <label for="wActivity">Activité</label>
         <select id="wActivity">
           <option value="1.2">Sédentaire (bureau, peu de marche)</option>
           <option value="1.375" selected>Légèrement actif (sport 1 à 3 fois/sem.)</option>
@@ -473,7 +481,7 @@
       <div class="welcome-target" id="wTarget" aria-live="polite"></div>
       <div class="welcome-actions">
         <button class="btn ghost" id="wBack2" type="button">Retour</button>
-        <button class="btn" type="submit">Voir mon journal</button>
+        <button class="btn" type="submit">Terminer</button>
       </div>
     </form>
   </div>
@@ -489,6 +497,7 @@
 <script src="js/app.js"></script>
 <script src="js/plus.js"></script>
 <script src="js/welcome.js"></script>
+<script src="js/account.js"></script>
 <script src="js/native.js"></script>
 </body>
 </html>

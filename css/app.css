@@ -298,3 +298,9 @@ textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .welcome-target b{font-family:var(--font-display);font-size:1.7rem;font-weight:600;display:block;line-height:1.1}
 body.welcome-open{overflow:hidden}
 .welcome h1:focus{outline:none}
+.welcome-auth{display:flex;flex-direction:column;gap:12px;width:100%;text-align:left}
+.welcome-consent{display:flex;gap:10px;align-items:flex-start;font-size:.8rem;color:var(--muted);line-height:1.4}
+.welcome-consent input{width:20px;height:20px;flex:none;margin:1px 0 0;accent-color:var(--accent)}
+.welcome-consent a,.linkbtn{color:var(--accent)}
+.linkbtn{background:none;border:0;padding:10px;min-height:44px;text-decoration:underline;text-underline-offset:3px;align-self:center}
+.linkbtn:disabled{opacity:.45}

@@ -27,8 +27,8 @@
   function showTarget() {
     var r = A.calc(draft());
     $("wTarget").innerHTML = r.ok
-      ? "Ton objectif du jour<b class=\"num\">" + A.fmt(r.target) + " kcal</b>" +
-        (r.floored ? "Ramené à " + A.fmt(r.floor) + " kcal, le minimum conseillé sans suivi médical." : "Tu pourras l'ajuster à tout moment dans ton profil.")
+      ? "Par jour<b class=\"num\">" + A.fmt(r.target) + " kcal</b>" +
+        (r.floored ? "Minimum conseillé sans suivi médical." : "")
       : "";
   }
   function open() {
@@ -38,10 +38,15 @@
     $("wErr1").hidden = true;
     box.hidden = false; document.body.classList.add("welcome-open");
     show("wStepHello");
+    if (window.Account) window.Account.onWelcome();
+  }
+  /* Après la connexion ou « Continuer sans compte » : le profil s'il manque, sinon l'appli. */
+  function next() {
+    if (A.getState().profileSaved) { close(); A.route(); } else show("wStepProfile");
   }
   function close() { box.hidden = true; document.body.classList.remove("welcome-open"); }
 
-  $("wStart").onclick = function () { show("wStepProfile"); };
+  $("wStart").onclick = next;
   $("wBack1").onclick = function () { show("wStepHello"); };
   $("wBack2").onclick = function () { show("wStepProfile"); };
   document.querySelectorAll("#wSexSeg button").forEach(function (b) { b.onclick = function () { setSex(b.dataset.v); }; });
@@ -70,6 +75,5 @@
     A.toast(s.profile.firstName ? "Bienvenue " + s.profile.firstName + " !" : "Bienvenue !");
   });
 
-  window.Welcome = { open: open, close: close };
-  if (!A.getState().profileSaved) open();
+  window.Welcome = { open: open, close: close, next: next };
 })();
