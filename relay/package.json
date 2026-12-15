@@ -18,7 +18,7 @@
         "description": "Ta clé Anthropic (commence par `sk-ant-`). Crée-la sur [console.anthropic.com/settings/keys](https://console.anthropic.com/settings/keys). Elle reste secrète chez Cloudflare."
       },
       "MODEL": {
-        "description": "Modèle Claude pour les photos. Laisse `claude-opus-5-5`."
+        "description": "Modèle Claude pour les photos. Laisse `claude-haiku-5-5` (le moins cher)."
       },
       "ALLOWED_ORIGINS": {
         "description": "Sites autorisés. Ne change rien."

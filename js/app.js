@@ -732,6 +732,9 @@ $("phAnalyze").onclick = async function () {
     statusBox($("phStatus"), "", "");
     showAiResult(r, "photo");
     btn.textContent = "Relancer l'analyse";
+    var left = AI.photosLeft();
+    if (left === 0) toast("C'était ta dernière photo IA d'aujourd'hui");
+    else if (left === 1) toast("Il te reste 1 photo IA aujourd'hui");
   } catch (e) {
     if (ctl !== aiCtl) return;
     var msg = AI.errorText(e);

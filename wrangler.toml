@@ -10,7 +10,21 @@ workers_dev = true
 
 [vars]
 ALLOWED_ORIGINS = "https://lynalk.github.io,capacitor://localhost,https://localhost,http://localhost"
-MODEL = "claude-opus-5-5"
+# Modèle Claude utilisé. Haiku est le moins cher (environ 0,05 centime par photo).
+MODEL = "claude-haiku-5-5"
+# Limites par jour (heure de Paris). Change le chiffre entre guillemets pour les ajuster.
+DAILY_PHOTOS = "4"    # photos IA par appareil
+DAILY_TEXTS = "20"    # repas dictés et bilans du coach par appareil
+DAILY_TOTAL = "500"   # toutes les analyses, tous utilisateurs confondus : ton plafond de dépense
+
+# Compteur du jour (gratuit chez Cloudflare) : retient combien d'analyses chaque appareil a faites.
+[[durable_objects.bindings]]
+name = "QUOTA"
+class_name = "Quota"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Quota"]
 
 [[ratelimits]]
 name = "PHOTO_LIMIT"

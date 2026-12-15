@@ -4,6 +4,44 @@
    Le relais n'accepte que quatre demandes fixes (photo de plat, étiquette, repas décrit, bilan du coach) :
    il ne peut pas servir de passerelle libre vers Claude. */
 import Anthropic from "@anthropic-ai/sdk";
+import { DurableObject } from "cloudflare:workers";
+
+const DEFAULT_MODEL = "claude-haiku-5-5"; // le moins cher ; se change avec la variable MODEL
+
+/* Compteur du jour : combien d'analyses chaque appareil a déjà faites aujourd'hui.
+   Il est rangé chez Cloudflare (Durable Object) et repart de zéro chaque jour (heure de Paris). */
+export class Quota extends DurableObject {
+  /* wants : [{ key, limit }]. Compte une analyse sur chaque clé, sauf si l'une a atteint sa limite. */
+  async take(day, wants) {
+    const st = this.ctx.storage;
+    if ((await st.get("day")) !== day) { await st.deleteAll(); await st.put("day", day); }
+    const counts = await st.get(wants.map((w) => w.key));
+    for (let i = 0; i < wants.length; i++) {
+      if ((counts.get(wants[i].key) || 0) >= wants[i].limit) return { ok: false, hit: i };
+    }
+    const next = {};
+    for (const w of wants) next[w.key] = (counts.get(w.key) || 0) + 1;
+    await st.put(next);
+    return { ok: true, left: Math.max(0, wants[0].limit - next[wants[0].key]) };
+  }
+  /* Rend une analyse quand Claude n'a pas pu répondre (rien n'a été facturé). */
+  async refund(day, keys) {
+    const st = this.ctx.storage;
+    if ((await st.get("day")) !== day) return;
+    const counts = await st.get(keys);
+    const next = {};
+    for (const k of keys) next[k] = Math.max(0, (counts.get(k) || 0) - 1);
+    await st.put(next);
+  }
+}
+
+function limitOf(value, fallback) {
+  const n = parseInt(value, 10);
+  return Number.isFinite(n) && n >= 0 ? n : fallback;
+}
+function parisDay() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
+}
 
 const MAX_IMAGE_BASE64 = 2_000_000; // ~1,5 Mo de photo : l'appli réduit avant d'envoyer
 const MEDIA_TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -105,7 +143,8 @@ export default {
     if (request.method === "GET") {
       // Diagnostic sans frais : vérifie que la clé est présente et acceptée (liste des modèles, gratuit).
       // Ne renvoie jamais la clé elle-même.
-      const out = { ok: true, service: "mon-equilibre-ia", model: env.MODEL || "claude-opus-5-5" };
+      const out = { ok: true, service: "mon-equilibre-ia", model: env.MODEL || DEFAULT_MODEL,
+        photos_par_jour: limitOf(env.DAILY_PHOTOS, 4), total_par_jour: limitOf(env.DAILY_TOTAL, 500) };
       if (!env.ANTHROPIC_API_KEY) {
         out.key = "absente";
       } else {
@@ -129,8 +168,8 @@ export default {
     if (!okOrigin) return reply(403, { error: "forbidden" }, "");
     if (!env.ANTHROPIC_API_KEY) return reply(503, { error: "missing_key" }, okOrigin);
 
+    const ip = request.headers.get("CF-Connecting-IP") || "inconnue";
     if (env.PHOTO_LIMIT) {
-      const ip = request.headers.get("CF-Connecting-IP") || "inconnue";
       const { success } = await env.PHOTO_LIMIT.limit({ key: ip });
       if (!success) return reply(429, { error: "rate_limited" }, okOrigin);
     }
@@ -157,15 +196,41 @@ export default {
       : kind === "text" ? TEXT_PROMPT + "\n<description>\n" + text + "\n</description>"
       : COACH_PROMPT + "\n<resume>\n" + text + "\n</resume>";
     const schema = kind === "label" ? LABEL_SCHEMA : kind === "coach" ? COACH_SCHEMA : DISH_SCHEMA;
-    const model = env.MODEL || "claude-opus-5-5";
+    const model = env.MODEL || DEFAULT_MODEL;
     const useFallback = FALLBACK_MODELS.includes(model);
+
+    /* Limite du jour : par appareil, par adresse IP (au cas où quelqu'un change d'identifiant), et au total. */
+    const device = typeof body.device === "string" && /^[A-Za-z0-9_-]{16,64}$/.test(body.device) ? body.device : "";
+    const group = withImage ? "photo" : "texte";
+    const perDevice = withImage ? limitOf(env.DAILY_PHOTOS, 4) : limitOf(env.DAILY_TEXTS, 20);
+    const day = parisDay();
+    const wants = [
+      { key: group + ":app:" + (device || "ip-" + ip), limit: perDevice },
+      { key: group + ":ip:" + ip, limit: perDevice * 10 },
+      { key: "total", limit: limitOf(env.DAILY_TOTAL, 500) }
+    ];
+    let quota = null, left = null;
+    if (env.QUOTA) {
+      try {
+        quota = env.QUOTA.get(env.QUOTA.idFromName("compteur"));
+        const r = await quota.take(day, wants);
+        if (!r.ok) return reply(429, { error: r.hit === 2 ? "daily_total" : "daily_limit", limit: perDevice }, okOrigin);
+        left = r.left;
+      } catch (e) {
+        console.error("Compteur du jour indisponible", e && e.message);
+        quota = null;
+      }
+    }
+    const giveBack = async () => {
+      if (quota) { try { await quota.refund(day, wants.map((w) => w.key)); } catch { /* tant pis */ } }
+    };
 
     const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY.trim(), baseURL: env.ANTHROPIC_BASE_URL || undefined });
     let response;
     try {
       response = await client.beta.messages.create({
         model,
-        max_tokens: 8000,
+        max_tokens: 4000,
         ...(useFallback ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" } : {}),
         output_config: { format: { type: "json_schema", schema } },
         messages: [{
@@ -175,6 +240,7 @@ export default {
         }]
       });
     } catch (e) {
+      await giveBack();
       const msg = String(e && e.message || "").toLowerCase();
       if (/credit|billing|balance/.test(msg)) return reply(402, { error: "no_credit" }, okOrigin);
       if (e instanceof Anthropic.RateLimitError) return reply(429, { error: "rate_limited" }, okOrigin);
@@ -193,6 +259,6 @@ export default {
     const answer = response.content.filter((b) => b.type === "text").map((b) => b.text).join("");
     let data;
     try { data = JSON.parse(answer); } catch { return reply(502, { error: "invalid_json" }, okOrigin); }
-    return reply(200, { result: data }, okOrigin);
+    return reply(200, left === null ? { result: data } : { result: data, left, limit: perDevice }, okOrigin);
   }
 };
