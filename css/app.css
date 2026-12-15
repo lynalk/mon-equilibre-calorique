@@ -267,3 +267,15 @@ textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .coach-out ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:5px;font-size:.92rem}
 .coach-out p{margin:0;font-size:.95rem}
 .nav a{font-size:.72rem}
+
+/* Étiquette repère d'un aliment (js/score.js) : forme + mot, jamais la couleur seule */
+:root{--good:#5E7F5A;--good-soft:#E3ECDD;--ok-soft:#F3E6CE;--ok:#8A6A2C}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--good:#A9C7A2;--good-soft:#2E3A2C;--ok-soft:#40351F;--ok:#E3BF85}}
+:root[data-theme="dark"]{--good:#A9C7A2;--good-soft:#2E3A2C;--ok-soft:#40351F;--ok:#E3BF85}
+.score{display:inline-flex;align-items:center;gap:5px;margin-top:4px;border-radius:999px;padding:2px 9px;font-size:.72rem;font-weight:600;line-height:1.5;white-space:nowrap}
+.score i{font-style:normal;font-size:.6rem}
+.score-good{background:var(--good-soft);color:var(--good)}
+.score-ok{background:var(--ok-soft);color:var(--ok)}
+.score-warn{background:var(--warm-soft);color:var(--warm)}
+.score-bad{background:var(--warm);color:var(--accent-fg)}
+#pvScore:empty{display:none}

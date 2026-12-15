@@ -64,6 +64,7 @@ Icône et écran de démarrage : sources dans `assets/`, régénérés avec `npx
 - `index.html` : écrans et formulaires
 - `css/app.css` : thème clair/sombre
 - `js/foods.js` : base d'aliments intégrée (387 aliments)
+- `js/score.js` : étiquette repère de chaque aliment (« Protéiné », « Équilibré », « Très gras », « Trop sucré »…), calculée depuis les calories, les macros, le nom et la famille. Repère maison indicatif : l'appli ne connaît pas le détail des sucres
 - `img/` : logo Le Reformer by LK et icônes
 - `manifest.webmanifest` : installation sur l'écran d'accueil
 - `js/barcode.js` : décodage (BarcodeDetector, sinon ZXing) et recherche Open Food Facts

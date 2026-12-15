@@ -7,6 +7,8 @@ var MEALS = [
   { id: "col", label: "Collation" },
   { id: "din", label: "Dîner" }
 ];
+/* Aliments notés « dans la journée », sans repas précis (oubli, grignotage…) */
+var DAY_SLOT = { id: "jour", label: "Dans la journée" };
 var FOODS = window.FOODS;
 
 /* ---------- Dates ---------- */
@@ -52,6 +54,12 @@ var day = todayKey();
 
 function allFoods() { return state.myFoods.concat(FOODS); }
 function findFood(id) { return allFoods().find(function (f) { return f.id === id; }); }
+/* Étiquette repère (js/score.js) d'une ligne du journal */
+function scorePill(e) {
+  if (!window.Score) return "";
+  var f = e.foodId ? findFood(e.foodId) : null;
+  return Score.pill({ kcal: e.kcal, p: e.p, c: e.c, f: e.f, grams: e.grams, name: e.name, group: f ? f.group : "" });
+}
 
 /* ---------- Calculs ---------- */
 function calc(p) {
@@ -164,16 +172,22 @@ function renderJournal() {
   $("glasses").innerHTML = gl;
 
   var prev = entries(shift(day, -1));
-  $("meals").innerHTML = MEALS.map(function (m) {
-    var items = list.filter(function (e) { return e.meal === m.id; });
+  var known = MEALS.map(function (m) { return m.id; });
+  $("meals").innerHTML = MEALS.concat([DAY_SLOT]).map(function (m) {
+    var free = m.id === DAY_SLOT.id;
+    /* un aliment sans repas (ou avec un repas inconnu) se range « dans la journée » */
+    var items = list.filter(function (e) { return free ? known.indexOf(e.meal) < 0 : e.meal === m.id; });
     var sum = items.reduce(function (a, e) { return a + e.kcal; }, 0);
     var lis = items.map(function (e) {
       return '<li class="item"><div style="min-width:0"><div class="name">' + esc(e.name) + '</div><div class="meta num">' +
         (e.grams ? fmt(e.grams) + " g · " : "") + "P " + fmt1(e.p) + " · G " + fmt1(e.c) + " · L " + fmt1(e.f) +
-        '</div></div><span class="kcal num">' + fmt(e.kcal) + '</span><button class="icon-btn" data-del="' + e.id + '" aria-label="Supprimer ' + esc(e.name) +
+        "</div>" + scorePill(e) + '</div><span class="kcal num">' + fmt(e.kcal) + '</span><button class="icon-btn" data-del="' + e.id + '" aria-label="Supprimer ' + esc(e.name) +
         '"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></li>';
     }).join("");
-    var prevCount = prev.filter(function (e) { return e.meal === m.id; }).length;
+    var prevCount = free ? 0 : prev.filter(function (e) { return e.meal === m.id; }).length;
+    if (free) return '<div class="card"><div class="meal-head"><h2>' + m.label + '</h2><span class="muted num small">' + fmt(sum) + ' kcal</span></div>' +
+      (items.length ? '<ul class="items">' + lis + "</ul>" : '<div class="empty">Un oubli, un grignotage ? Note-le ici, sans choisir de repas.</div>') +
+      '<button class="add-btn" data-add="' + m.id + '">+ Ajouter sans repas précis</button></div>';
     var copy = !items.length && prevCount ? '<button class="copy-btn" data-copy="' + m.id + '">Reprendre le ' + m.label.toLowerCase() + " de la veille (" + prevCount + " aliment" + (prevCount > 1 ? "s" : "") + ")</button>" : "";
     return '<div class="card"><div class="meal-head"><h2>' + m.label + '</h2><span class="muted num small">' + fmt(sum) + ' kcal</span></div>' +
       (items.length ? '<ul class="items">' + lis + "</ul>" : '<div class="empty">Rien de noté pour l\'instant.</div>') +
@@ -434,7 +448,8 @@ window.addEventListener("hashchange", route);
 
 /* ---------- Feuille d'ajout ---------- */
 var dlg = $("addDialog");
-$("mealSel").innerHTML = MEALS.map(function (m) { return '<option value="' + m.id + '">' + m.label + "</option>"; }).join("");
+$("mealSel").innerHTML = MEALS.map(function (m) { return '<option value="' + m.id + '">' + m.label + "</option>"; }).join("") +
+  '<option value="' + DAY_SLOT.id + '">Sans repas précis (dans la journée)</option>';
 var picked = null, mode = "search", aiCtl = null;
 
 function setMode(m) {
@@ -591,6 +606,7 @@ function updatePreview() {
   $("gramsHint").textContent = +$("unit").value ? "Soit " + fmt(g) + " g" : "";
   $("pvKcal").textContent = fmt(picked.kcal * r) + " kcal";
   $("pvMacros").textContent = "P " + fmt1(picked.p * r) + " g · G " + fmt1(picked.c * r) + " g · L " + fmt1(picked.f * r) + " g";
+  $("pvScore").innerHTML = window.Score && g > 0 ? Score.pill({ kcal: picked.kcal * r, p: picked.p * r, c: picked.c * r, f: picked.f * r, grams: g, name: picked.name, group: picked.group }) : "";
   $("addFood").disabled = !(g > 0 && g <= 5000);
 }
 $("changeFood").onclick = function () { picked = null; setMode(mode); if (mode === "search") $("foodSearch").focus(); };
@@ -903,7 +919,7 @@ window.App = {
   refresh: function () { if (!$("view-journal").hidden) renderJournal(); },
   afterJournal: null,
   /* pour js/plus.js (recettes, coach, activités, habitudes) */
-  hooks: hooks, MEALS: MEALS, FOODS: FOODS, $: $, fmt: fmt, fmt1: fmt1, esc: esc, newId: newId, shift: shift, parseKey: parseKey, todayKey: todayKey,
+  hooks: hooks, MEALS: MEALS, DAY_SLOT: DAY_SLOT, FOODS: FOODS, $: $, fmt: fmt, fmt1: fmt1, esc: esc, newId: newId, shift: shift, parseKey: parseKey, todayKey: todayKey,
   day: function () { return day; }, entries: entries, dayTotal: dayTotal, savedCalc: savedCalc, dayTarget: dayTarget,
   waterOf: waterOf, actsOf: actsOf, actsKcal: actsKcal, stepsKcal: stepsKcal, pushEntries: pushEntries, renderJournal: renderJournal,
   statusBox: statusBox, openSheet: openSheet
