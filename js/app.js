@@ -29,7 +29,7 @@ function entryFrom(f, g, meal) {
 function freshState() {
   return { profileSaved: false,
     profile: { sex: "f", age: "", height: "", weight: "", bodyfat: "", activity: "1.375", goal: "0", stepGoal: 8000, addSteps: false },
-    days: {}, myFoods: [], weights: {}, steps: {}, water: {}, favs: [], meals: [], acts: {}, favRecipes: [] };
+    days: {}, myFoods: [], weights: {}, steps: {}, water: {}, favs: [], meals: [], acts: {}, favRecipes: [], bilans: [] };
 }
 function load() {
   try {
@@ -38,7 +38,7 @@ function load() {
       var s = JSON.parse(raw);
       if (s && s.profile && s.days) {
         s.myFoods = s.myFoods || []; s.weights = s.weights || {}; s.steps = s.steps || {}; s.water = s.water || {};
-        s.favs = s.favs || []; s.meals = s.meals || []; s.acts = s.acts || {}; s.favRecipes = s.favRecipes || [];
+        s.favs = s.favs || []; s.meals = s.meals || []; s.acts = s.acts || {}; s.favRecipes = s.favRecipes || []; s.bilans = s.bilans || [];
         if (!s.profile.stepGoal) s.profile.stepGoal = 8000;
         if (s.example) return freshState(); // anciennes données d'exemple : on repart de zéro
         if (s.profileSaved === undefined) s.profileSaved = calc(s.profile).ok;
@@ -74,6 +74,9 @@ function calc(p) {
   var lbm = null, km = null;
   if (bf !== null) { lbm = w * (1 - bf / 100); km = 370 + 21.6 * lbm; }
   var bmr = km !== null ? km : msj;
+  /* Métabolisme mesuré par le dernier bilan corporel : retenu s'il reste proche du calcul (à 25 % près). */
+  var mb = +p.bmrMeasured, usedMeasured = mb >= 600 && mb <= 4000 && Math.abs(mb - bmr) <= bmr * 0.25;
+  if (usedMeasured) bmr = mb;
   var tdee = bmr * act;
   var floor = p.sex === "h" ? 1500 : 1200;
   var target = Math.round((tdee + adj) / 10) * 10, floored = false;
@@ -82,7 +85,7 @@ function calc(p) {
   var fat = Math.round(target * 0.30 / 9);
   var carb = Math.max(0, Math.round((target - prot * 4 - fat * 9) / 4));
   return { ok: true, msj: msj, km: km, lbm: lbm, bmr: bmr, tdee: tdee, target: target, floored: floored, floor: floor, adj: adj,
-    prot: prot, fat: fat, carb: carb, usedKM: km !== null, waterGoal: Math.round(w * 35 / 50) * 50 };
+    prot: prot, fat: fat, carb: carb, usedKM: km !== null, usedMeasured: usedMeasured, waterGoal: Math.round(w * 35 / 50) * 50 };
 }
 /* Dépense nette de la marche : longueur de pas ≈ 41,5 % de la taille, environ 0,5 kcal par kg et par km. */
 function stepsKcal(steps) {
@@ -367,6 +370,7 @@ function renderResults() {
     $("rTarget").innerHTML = fmt(r.target) + ' <span style="font-size:1rem;color:var(--muted)">kcal / jour</span>';
     var rows = [["Métabolisme de base (Mifflin-St Jeor)", fmt(r.msj) + " kcal"]];
     if (r.usedKM) { rows.push(["Masse maigre", fmt1(r.lbm) + " kg"]); rows.push(["Métabolisme de base (Katch-McArdle)", fmt(r.km) + " kcal"]); }
+    if (r.usedMeasured) rows.push(["Métabolisme de base (ton bilan)", fmt(r.bmr) + " kcal"]);
     rows.push(["Dépense totale estimée", fmt(r.tdee) + " kcal"]);
     rows.push([r.adj < 0 ? "Déficit calorique visé" : r.adj > 0 ? "Surplus calorique visé" : "Équilibre visé",
       r.adj ? (r.adj > 0 ? "+" : "−") + fmt(Math.abs(r.adj)) + " kcal/j · ≈ " + fmt1(Math.abs(r.adj) * 7 / 7700) + " kg/sem." : "0 kcal"]);
@@ -376,7 +380,9 @@ function renderResults() {
     var note = $("rNote");
     if (r.floored) { note.hidden = false; note.textContent = "L'objectif calculé passait sous " + fmt(r.floor) + " kcal. Il est ramené à ce plancher, car descendre plus bas sans suivi médical n'est pas recommandé."; }
     else note.hidden = true;
-    $("rFormula").innerHTML = r.usedKM
+    $("rFormula").innerHTML = r.usedMeasured
+      ? "Calcul retenu : le <b>métabolisme de base de ton dernier bilan corporel</b>, puis × le coefficient d'activité."
+      : r.usedKM
       ? "Calcul retenu : <b>Katch-McArdle</b>, plus précis quand la masse grasse est connue. <code>370 + 21,6 × masse maigre</code>, puis × le coefficient d'activité."
       : "Calcul retenu : <b>Mifflin-St Jeor</b>. <code>10 × poids + 6,25 × taille − 5 × âge " + (state.profile.sex === "h" ? "+ 5" : "− 161") + "</code>, puis × le coefficient d'activité. Renseigne ta masse grasse pour passer en Katch-McArdle.";
   }
@@ -417,7 +423,7 @@ $("myFoodsList").addEventListener("click", function (e) {
   state.myFoods = state.myFoods.filter(function (f) { return f.id !== b.dataset.mfdel; }); save(); renderResults();
 });
 function wipeHandler() {
-  $("wipeArea").innerHTML = '<p class="small" style="margin:0 0 10px">Le profil, l\'historique des repas, les pesées, tes aliments, tes favoris et tes activités seront supprimés de cet appareil.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn danger" id="wipeYes">Oui, tout effacer</button><button class="btn ghost" id="wipeNo">Annuler</button></div>';
+  $("wipeArea").innerHTML = '<p class="small" style="margin:0 0 10px">Le profil, l\'historique des repas, les pesées, les bilans corporels, tes aliments, tes favoris et tes activités seront supprimés de cet appareil.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn danger" id="wipeYes">Oui, tout effacer</button><button class="btn ghost" id="wipeNo">Annuler</button></div>';
   $("wipeYes").onclick = function () {
     try { localStorage.removeItem(KEY); } catch (e) {}
     state = freshState();
@@ -921,6 +927,7 @@ window.App = {
   /* pour js/plus.js (recettes, coach, activités, habitudes) */
   hooks: hooks, MEALS: MEALS, DAY_SLOT: DAY_SLOT, FOODS: FOODS, $: $, fmt: fmt, fmt1: fmt1, esc: esc, newId: newId, shift: shift, parseKey: parseKey, todayKey: todayKey,
   day: function () { return day; }, entries: entries, dayTotal: dayTotal, savedCalc: savedCalc, dayTarget: dayTarget,
+  calc: calc, dateLabel: dateLabel, renderProgress: renderProgress,
   waterOf: waterOf, actsOf: actsOf, actsKcal: actsKcal, stepsKcal: stepsKcal, pushEntries: pushEntries, renderJournal: renderJournal,
   statusBox: statusBox, openSheet: openSheet
 };

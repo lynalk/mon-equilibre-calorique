@@ -73,10 +73,22 @@ window.AI = (function () {
     });
   }
 
+  function isPdf(file) { return !!file && (file.type === "application/pdf" || /\.pdf$/i.test(file.name || "")); }
+  /* PDF envoyé tel quel (3 Mo au plus) */
+  function pdfBase64(file) {
+    return new Promise(function (resolve, reject) {
+      if (file.size > 3000000) { reject({ code: "too_large" }); return; }
+      var fr = new FileReader();
+      fr.onload = function () { resolve(String(fr.result).split(",")[1] || ""); };
+      fr.onerror = function () { reject({ code: "image_rejected" }); };
+      fr.readAsDataURL(file);
+    });
+  }
+
   async function callRelay(kind, file, hint, signal) {
-    var payload = file
-      ? { kind: kind, image: await toJpegBase64(file, 1024), media_type: "image/jpeg", hint: hint || "" }
-      : { kind: kind, text: hint || "" };
+    var payload = !file ? { kind: kind, text: hint || "" }
+      : isPdf(file) ? { kind: kind, image: await pdfBase64(file), media_type: "application/pdf" }
+      : { kind: kind, image: await toJpegBase64(file, kind === "bilan" ? 1568 : 1024), media_type: "image/jpeg", hint: hint || "" };
     payload.device = deviceId();
     var ctl = new AbortController();
     var t = setTimeout(function () { ctl.abort(); }, 90000);
@@ -100,7 +112,7 @@ window.AI = (function () {
     var d = null;
     try { d = await r.json(); } catch (e) { /* réponse vide */ }
     if (!r.ok || !d || !d.result) throw { code: (d && d.error) || "network", limit: d && d.limit };
-    if (file) quota = typeof d.left === "number" ? { left: d.left, limit: d.limit } : null;
+    if (file && kind !== "bilan") quota = typeof d.left === "number" ? { left: d.left, limit: d.limit } : null;
     return d.result;
   }
 
@@ -108,6 +120,7 @@ window.AI = (function () {
   async function ask(kind, prompt, file, hint, signal) {
     var m = await mode();
     if (m === "sample") {
+      if (isPdf(file)) throw { code: "pdf_in_claude" };
       var s = await getSample();
       return s.json(prompt, file ? { images: [file], signal: signal, cache: false } : { signal: signal, cache: false });
     }
@@ -186,6 +199,26 @@ window.AI = (function () {
     };
   }
 
+  /* Bilan corporel en photo, capture d'écran ou PDF : renvoie les valeurs lues (null si absentes). */
+  async function readBilan(file, signal) {
+    var prompt =
+      "Le document est un bilan de composition corporelle (balance ou pince à impédancemétrie, InBody, Tanita, DEXA, appli de balance connectée…). " +
+      "Recopie les valeurs mesurées de la personne, sans rien inventer ni calculer : une valeur absente vaut 0. " +
+      "Ne prends pas les valeurs idéales, cibles ou les plages de référence. S'il y a plusieurs dates, prends la plus récente. " +
+      "Convertis les livres en kg et les kJ en kcal s'il le faut. Si ce n'est pas un bilan corporel ou s'il est illisible, mets readable à false.\n" +
+      "Réponds uniquement avec ce JSON :\n" +
+      '{"readable":true,"date":"AAAA-MM-JJ ou vide","weight_kg":0,"fat_pct":0,"fat_kg":0,"muscle_kg":0,"lean_kg":0,"water_pct":0,"water_kg":0,"visceral":0,"bone_kg":0,"bmr_kcal":0}';
+    var o = await ask("bilan", prompt, file, "", signal) || {};
+    var v = function (x) { var n = Number(x); return isFinite(n) && n > 0 ? n : null; };
+    var w = v(o.weight_kg), fat = v(o.fat_pct), water = v(o.water_pct);
+    if (fat === null && w && v(o.fat_kg)) fat = v(o.fat_kg) / w * 100;
+    if (water === null && w && v(o.water_kg)) water = v(o.water_kg) / w * 100;
+    var out = { date: /^\d{4}-\d{2}-\d{2}$/.test(String(o.date || "")) ? o.date : "", weight: w, fat: fat, muscle: v(o.muscle_kg), lean: v(o.lean_kg),
+      water: water, visc: v(o.visceral), bone: v(o.bone_kg), bmr: v(o.bmr_kcal) };
+    out.readable = o.readable !== false && (out.weight !== null || out.fat !== null);
+    return out;
+  }
+
   function errorText(e) {
     var c = e && e.code;
     switch (c) {
@@ -210,6 +243,8 @@ window.AI = (function () {
         return "Le modèle d'IA choisi n'est pas disponible sur ce compte Anthropic.";
       case "too_large":
         return "C'est trop lourd pour l'IA. Essaie une autre photo, ou un texte plus court.";
+      case "pdf_in_claude":
+        return "Ici, envoie plutôt une photo ou une capture d'écran du bilan.";
       case "not_granted":
         return "Tu n'as pas autorisé l'appli à utiliser Claude. Recharge la page pour qu'elle te le redemande.";
       case "sampling_disabled":
@@ -240,5 +275,5 @@ window.AI = (function () {
   /* Photos IA restantes aujourd'hui sur cet appareil, ou null si inconnu */
   function photosLeft() { return quota ? quota.left : null; }
 
-  return { available: available, photosLeft: photosLeft, analyzeDish: analyzeDish, describeMeal: describeMeal, coach: coach, readLabel: readLabel, errorText: errorText };
+  return { available: available, photosLeft: photosLeft, analyzeDish: analyzeDish, describeMeal: describeMeal, coach: coach, readLabel: readLabel, readBilan: readBilan, errorText: errorText };
 })();

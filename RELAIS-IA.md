@@ -85,6 +85,7 @@ Le relais compte les analyses de chaque appareil et repart de zéro chaque nuit 
 | Réglage | Valeur | Ce que ça limite |
 |---|---|---|
 | `DAILY_PHOTOS` | 4 | photos IA (plat ou étiquette) par appareil et par jour |
+| `DAILY_BILANS` | 3 | bilans corporels lus par l'IA (photo, capture ou PDF) par appareil et par jour |
 | `DAILY_TEXTS` | 20 | repas dictés et bilans du coach par appareil et par jour |
 | `DAILY_TOTAL` | 500 | toutes les analyses de tous les utilisateurs, par jour |
 
@@ -99,7 +100,7 @@ Une personne qui a atteint sa limite voit un message qui l'invite à revenir dem
 - **Seuls ton site et l'appli iPhone** peuvent appeler le relais (`ALLOWED_ORIGINS` dans `relay/wrangler.toml`).
 - **6 analyses par minute maximum** par personne (adresse IP).
 - **Photos limitées** à environ 1,5 Mo (l'appli les réduit avant l'envoi, ce qui baisse aussi le coût).
-- Le relais ne fait **que** quatre choses : analyser un plat, lire une étiquette, comprendre un repas décrit et écrire le bilan du coach. Personne ne peut s'en servir pour discuter librement avec Claude à tes frais.
+- Le relais ne fait **que** cinq choses : analyser un plat, lire une étiquette, comprendre un repas décrit, écrire le bilan du coach et lire un bilan corporel. Personne ne peut s'en servir pour discuter librement avec Claude à tes frais.
 
 Si un jour tu veux tout couper : supprime le secret `ANTHROPIC_API_KEY` dans Cloudflare, ou désactive la clé sur console.anthropic.com.
 

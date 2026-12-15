@@ -60,9 +60,9 @@
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Tu peux choisir dans tes photos l'image d'un code-barres ou d'une étiquette à lire.</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>L'appli lit ton nombre de pas dans Apple Santé pour estimer les calories dépensées en marchant. Ces données restent sur ton téléphone.</string>
+	<string>L'appli lit ton nombre de pas dans Apple Santé pour estimer les calories dépensées en marchant et, si tu le demandes, ton poids et ta masse grasse pour mettre à jour ton profil. Ces données restent sur ton téléphone.</string>
 	<key>NSHealthUpdateUsageDescription</key>
-	<string>L'appli n'écrit rien dans Apple Santé : elle lit seulement ton nombre de pas.</string>
+	<string>L'appli n'écrit rien dans Apple Santé : elle lit seulement ton nombre de pas, ton poids et ta masse grasse.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>UISupportedInterfaceOrientations~ipad</key>
