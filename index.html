@@ -412,6 +412,73 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<!-- ACCUEIL DU PREMIER LANCEMENT (js/welcome.js) -->
+<div class="welcome" id="welcome" hidden>
+  <div class="welcome-in">
+    <section id="wStepHello" class="welcome-step">
+      <img class="welcome-logo" src="img/logo-reformer.png" alt="Le Reformer by LK" width="240" height="76">
+      <p class="welcome-kicker">Mon équilibre</p>
+      <h1>Ton compteur de calories, précis et à ta mesure</h1>
+      <p class="muted">Quelques questions pour calculer ton objectif du jour, puis tu arrives sur ton journal.</p>
+      <div id="wAccount"></div>
+      <button class="btn" id="wStart" type="button">Commencer</button>
+    </section>
+
+    <form id="wStepProfile" class="welcome-step" hidden novalidate>
+      <p class="welcome-kicker">Étape 1 sur 2</p>
+      <h1>Faisons connaissance</h1>
+      <div class="field"><label for="wFirstName">Prénom</label><input id="wFirstName" type="text" autocomplete="given-name" maxlength="40"></div>
+      <div class="field">
+        <label>Sexe</label>
+        <div class="seg" id="wSexSeg" role="group" aria-label="Sexe">
+          <button type="button" data-v="f" aria-pressed="true">Femme</button>
+          <button type="button" data-v="h" aria-pressed="false">Homme</button>
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label for="wAge">Âge (ans)</label><input id="wAge" type="number" inputmode="numeric" min="15" max="100"></div>
+        <div class="field"><label for="wHeight">Taille (cm)</label><input id="wHeight" type="number" inputmode="numeric" min="120" max="230"></div>
+      </div>
+      <div class="field"><label for="wWeight">Poids (kg)</label><input id="wWeight" type="number" inputmode="decimal" step="0.1" min="30" max="300"></div>
+      <p class="error" id="wErr1" role="alert" hidden></p>
+      <div class="welcome-actions">
+        <button class="btn ghost" id="wBack1" type="button">Retour</button>
+        <button class="btn" type="submit">Continuer</button>
+      </div>
+    </form>
+
+    <form id="wStepGoal" class="welcome-step" hidden novalidate>
+      <p class="welcome-kicker">Étape 2 sur 2</p>
+      <h1>Ton objectif</h1>
+      <div class="field">
+        <label for="wGoal">Ce que tu veux</label>
+        <select id="wGoal">
+          <option value="-500">Perdre environ 0,5 kg par semaine</option>
+          <option value="-250">Perdre en douceur (environ 0,25 kg/sem.)</option>
+          <option value="0" selected>Maintenir mon poids</option>
+          <option value="250">Prendre en douceur (environ 0,25 kg/sem.)</option>
+          <option value="500">Prendre environ 0,5 kg par semaine</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="wActivity">Ton niveau d'activité</label>
+        <select id="wActivity">
+          <option value="1.2">Sédentaire (bureau, peu de marche)</option>
+          <option value="1.375" selected>Légèrement actif (sport 1 à 3 fois/sem.)</option>
+          <option value="1.55">Modérément actif (sport 3 à 5 fois/sem.)</option>
+          <option value="1.725">Très actif (sport 6 à 7 fois/sem.)</option>
+          <option value="1.9">Extrêmement actif (métier physique + sport)</option>
+        </select>
+      </div>
+      <div class="welcome-target" id="wTarget" aria-live="polite"></div>
+      <div class="welcome-actions">
+        <button class="btn ghost" id="wBack2" type="button">Retour</button>
+        <button class="btn" type="submit">Voir mon journal</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <script src="js/foods.js"></script>
 <script src="js/score.js"></script>
 <script src="js/recipes.js"></script>
@@ -421,6 +488,7 @@
 <script src="js/vendor/capacitor.js"></script>
 <script src="js/app.js"></script>
 <script src="js/plus.js"></script>
+<script src="js/welcome.js"></script>
 <script src="js/native.js"></script>
 </body>
 </html>

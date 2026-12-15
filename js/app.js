@@ -422,6 +422,7 @@ function wipeHandler() {
     try { localStorage.removeItem(KEY); } catch (e) {}
     state = freshState();
     save(); resetWipe(); fillProfileForm(); renderResults(); toast("Données effacées");
+    if (window.Welcome) window.Welcome.open();
   };
   $("wipeNo").onclick = resetWipe;
 }
@@ -922,7 +923,9 @@ window.App = {
   hooks: hooks, MEALS: MEALS, DAY_SLOT: DAY_SLOT, FOODS: FOODS, $: $, fmt: fmt, fmt1: fmt1, esc: esc, newId: newId, shift: shift, parseKey: parseKey, todayKey: todayKey,
   day: function () { return day; }, entries: entries, dayTotal: dayTotal, savedCalc: savedCalc, dayTarget: dayTarget,
   waterOf: waterOf, actsOf: actsOf, actsKcal: actsKcal, stepsKcal: stepsKcal, pushEntries: pushEntries, renderJournal: renderJournal,
-  statusBox: statusBox, openSheet: openSheet
+  statusBox: statusBox, openSheet: openSheet,
+  /* pour js/welcome.js (écran d'accueil du premier lancement) */
+  calc: calc, route: route
 };
 
 route();
