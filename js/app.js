@@ -29,7 +29,7 @@ function entryFrom(f, g, meal) {
 function freshState() {
   return { profileSaved: false,
     profile: { sex: "f", age: "", height: "", weight: "", bodyfat: "", activity: "1.375", goal: "0", stepGoal: 8000, addSteps: false },
-    days: {}, myFoods: [], weights: {}, steps: {}, water: {}, favs: [], meals: [], acts: {}, favRecipes: [] };
+    days: {}, myFoods: [], weights: {}, steps: {}, water: {}, favs: [], meals: [], acts: {}, favRecipes: [], bilans: [] };
 }
 function load() {
   try {
@@ -38,7 +38,7 @@ function load() {
       var s = JSON.parse(raw);
       if (s && s.profile && s.days) {
         s.myFoods = s.myFoods || []; s.weights = s.weights || {}; s.steps = s.steps || {}; s.water = s.water || {};
-        s.favs = s.favs || []; s.meals = s.meals || []; s.acts = s.acts || {}; s.favRecipes = s.favRecipes || [];
+        s.favs = s.favs || []; s.meals = s.meals || []; s.acts = s.acts || {}; s.favRecipes = s.favRecipes || []; s.bilans = s.bilans || [];
         if (!s.profile.stepGoal) s.profile.stepGoal = 8000;
         if (s.example) return freshState(); // anciennes données d'exemple : on repart de zéro
         if (s.profileSaved === undefined) s.profileSaved = calc(s.profile).ok;
@@ -417,7 +417,7 @@ $("myFoodsList").addEventListener("click", function (e) {
   state.myFoods = state.myFoods.filter(function (f) { return f.id !== b.dataset.mfdel; }); save(); renderResults();
 });
 function wipeHandler() {
-  $("wipeArea").innerHTML = '<p class="small" style="margin:0 0 10px">Le profil, l\'historique des repas, les pesées, tes aliments, tes favoris et tes activités seront supprimés de cet appareil.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn danger" id="wipeYes">Oui, tout effacer</button><button class="btn ghost" id="wipeNo">Annuler</button></div>';
+  $("wipeArea").innerHTML = '<p class="small" style="margin:0 0 10px">Le profil, l\'historique des repas, les pesées, les bilans corporels, tes aliments, tes favoris et tes activités seront supprimés de cet appareil.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn danger" id="wipeYes">Oui, tout effacer</button><button class="btn ghost" id="wipeNo">Annuler</button></div>';
   $("wipeYes").onclick = function () {
     try { localStorage.removeItem(KEY); } catch (e) {}
     state = freshState();
@@ -921,6 +921,7 @@ window.App = {
   /* pour js/plus.js (recettes, coach, activités, habitudes) */
   hooks: hooks, MEALS: MEALS, DAY_SLOT: DAY_SLOT, FOODS: FOODS, $: $, fmt: fmt, fmt1: fmt1, esc: esc, newId: newId, shift: shift, parseKey: parseKey, todayKey: todayKey,
   day: function () { return day; }, entries: entries, dayTotal: dayTotal, savedCalc: savedCalc, dayTarget: dayTarget,
+  calc: calc, dateLabel: dateLabel, renderProgress: renderProgress,
   waterOf: waterOf, actsOf: actsOf, actsKcal: actsKcal, stepsKcal: stepsKcal, pushEntries: pushEntries, renderJournal: renderJournal,
   statusBox: statusBox, openSheet: openSheet
 };

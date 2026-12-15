@@ -123,6 +123,46 @@
       <ul class="wlist" id="wList"></ul>
     </div>
 
+    <div class="card stack" id="bilanCard">
+      <div>
+        <h2 style="font-size:1.05rem">Mes bilans corporels</h2>
+        <p class="muted small" style="margin:4px 0 0">Balance ou pince à impédancemétrie, pince à plis, bilan en salle… Le dernier bilan met à jour ton profil et tes besoins en calories.</p>
+      </div>
+      <div class="stats" id="bStats"></div>
+      <p class="small" id="bApplied" hidden></p>
+      <button class="btn" id="bOpen" type="button">Ajouter un bilan</button>
+      <button class="btn ghost" id="bHealth" type="button" hidden></button>
+      <p class="small muted" id="bHealthNote" hidden></p>
+      <div class="stack bilan-form" id="bForm" hidden>
+        <div class="grid2">
+          <div class="field"><label for="bDate">Date</label><input id="bDate" type="date"></div>
+          <div class="field"><label for="bSrc">Appareil</label><select id="bSrc">
+            <option value="balance">Balance à impédancemétrie</option>
+            <option value="pince-imp">Pince à impédancemétrie</option>
+            <option value="pince-plis">Pince à plis cutanés</option>
+            <option value="pro">Bilan en salle ou en cabinet</option>
+            <option value="autre">Autre</option>
+          </select></div>
+          <div class="field"><label for="bWeight">Poids (kg)</label><input id="bWeight" type="number" inputmode="decimal" step="0.1" placeholder="ex. 62,4"></div>
+          <div class="field"><label for="bFat">Masse grasse (%)</label><input id="bFat" type="number" inputmode="decimal" step="0.1" placeholder="ex. 24,5"></div>
+          <div class="field"><label for="bMuscle">Masse musculaire (kg)</label><input id="bMuscle" type="number" inputmode="decimal" step="0.1" placeholder="facultatif"></div>
+          <div class="field"><label for="bLean">Masse maigre (kg)</label><input id="bLean" type="number" inputmode="decimal" step="0.1" placeholder="calculée si vide"></div>
+          <div class="field"><label for="bWater">Eau (%)</label><input id="bWater" type="number" inputmode="decimal" step="0.1" placeholder="facultatif"></div>
+          <div class="field"><label for="bVisc">Graisse viscérale (indice)</label><input id="bVisc" type="number" inputmode="decimal" step="0.5" placeholder="facultatif"></div>
+          <div class="field"><label for="bBone">Masse osseuse (kg)</label><input id="bBone" type="number" inputmode="decimal" step="0.1" placeholder="facultatif"></div>
+          <div class="field"><label for="bBmr">Métabolisme de base (kcal)</label><input id="bBmr" type="number" inputmode="numeric" step="1" placeholder="facultatif"></div>
+        </div>
+        <p class="hint" style="margin:0">Recopie les chiffres affichés par ton appareil. Seuls le poids ou la masse grasse sont nécessaires, le reste est facultatif.</p>
+        <p class="note" id="bError" hidden></p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="bSave" type="button">Enregistrer le bilan</button><button class="btn ghost" id="bCancel" type="button">Annuler</button></div>
+      </div>
+      <div id="bChartWrap" class="stack" style="gap:8px" hidden>
+        <div class="field"><label for="bMetric">Courbe à afficher</label><select id="bMetric"></select></div>
+        <div id="bChart"></div>
+      </div>
+      <ul class="wlist blist" id="bList"></ul>
+    </div>
+
     <div class="card stack">
       <div>
         <h2 style="font-size:1.05rem">Mes 7 derniers jours</h2>
@@ -176,7 +216,7 @@
         <div class="field"><label for="age">Âge (ans)</label><input id="age" type="number" inputmode="numeric" min="15" max="100"></div>
         <div class="field"><label for="height">Taille (cm)</label><input id="height" type="number" inputmode="numeric" min="120" max="230"></div>
         <div class="field"><label for="weight">Poids (kg)</label><input id="weight" type="number" inputmode="decimal" step="0.1" min="30" max="300"><span class="hint">Mis à jour par ta dernière pesée.</span></div>
-        <div class="field"><label for="bodyfat">Masse grasse (%)</label><input id="bodyfat" type="number" inputmode="decimal" step="0.1" min="3" max="60" placeholder="facultatif"><span class="hint">Impédancemètre, DEXA…</span></div>
+        <div class="field"><label for="bodyfat">Masse grasse (%)</label><input id="bodyfat" type="number" inputmode="decimal" step="0.1" min="3" max="60" placeholder="facultatif"><span class="hint">Mise à jour par ton dernier bilan corporel (onglet Progrès).</span></div>
       </div>
       <div class="field">
         <label for="activity">Niveau d'activité</label>
@@ -421,6 +461,7 @@
 <script src="js/vendor/capacitor.js"></script>
 <script src="js/app.js"></script>
 <script src="js/plus.js"></script>
+<script src="js/bilans.js"></script>
 <script src="js/native.js"></script>
 </body>
 </html>
