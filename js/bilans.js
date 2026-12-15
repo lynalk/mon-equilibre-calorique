@@ -24,9 +24,8 @@
     ["bmr", "bBmr", "le métabolisme de base", "kcal", 600, 4000]
   ];
   var METRICS = [
-    ["fat", "Masse grasse (%)", "%"], ["fatKg", "Masse grasse (kg)", "kg"], ["lean", "Masse maigre (kg)", "kg"],
-    ["muscle", "Masse musculaire (kg)", "kg"], ["water", "Eau (%)", "%"], ["visc", "Graisse viscérale (indice)", ""],
-    ["bone", "Masse osseuse (kg)", "kg"], ["bmr", "Métabolisme de base (kcal)", "kcal"], ["weight", "Poids (kg)", "kg"]
+    ["fat", "Masse grasse", "%"], ["muscle", "Muscle", "kg"], ["lean", "Masse maigre", "kg"], ["water", "Eau", "%"],
+    ["visc", "Viscérale", ""], ["bone", "Os", "kg"], ["bmr", "Métabolisme", "kcal"]
   ];
   var metric = "fat", editing = false;
 
@@ -72,51 +71,37 @@
   function tile(list, m, label, unit) {
     var l = lastWith(list, m), f = firstWith(list, m), txt = "–", sub = "";
     if (l) {
-      txt = fmt1(val(l, m)) + (unit ? " " + unit : "");
-      if (f && f !== l) sub = '<span class="bdelta num">' + delta(val(l, m), val(f, m), unit) + " depuis le début</span>";
+      txt = fmt1(val(l, m)) + (unit ? " <small>" + unit + "</small>" : "");
+      if (f && f !== l && r1(val(l, m) - val(f, m)) !== 0) sub = '<span class="bdelta num">' + delta(val(l, m), val(f, m), "") + "</span>";
     }
     return '<div class="stat"><span>' + label + '</span><b class="num">' + txt + "</b>" + sub + "</div>";
   }
   function render() {
     var s = st(), list = sorted();
-    $("bStats").innerHTML = tile(list, "fat", "Masse grasse", "%") + tile(list, "lean", "Masse maigre", "kg") +
-      (lastWith(list, "muscle") ? tile(list, "muscle", "Muscle", "kg") : tile(list, "fatKg", "Graisse", "kg"));
+    $("bStats").innerHTML = tile(list, "weight", "Poids", "kg") + tile(list, "fat", "Masse grasse", "%") +
+      (lastWith(list, "muscle") ? tile(list, "muscle", "Muscle", "kg") : tile(list, "lean", "Masse maigre", "kg"));
     // Ce que le dernier bilan change dans le profil
     var note = $("bApplied"), bf = lastWith(list, "fat"), r = A.savedCalc();
-    if (bf) {
-      var t = "Profil mis à jour avec le bilan du " + A.parseKey(bf.date).toLocaleDateString("fr-FR", { day: "numeric", month: "long" }) + ".";
-      if (r.ok && r.usedKM) {
-        t += " Métabolisme de base calculé avec ta masse maigre : <b class=\"num\">" + fmt(r.bmr) + " kcal</b>, objectif <b class=\"num\">" + fmt(r.target) + " kcal</b> par jour.";
-        var lb = lastWith(list, "bmr");
-        if (lb) t += " Ton appareil indique " + fmt(lb.bmr) + " kcal : un petit écart est normal, chaque marque a sa propre formule.";
-      } else if (!r.ok) t += " Enregistre ton profil pour voir tes besoins en calories.";
-      note.innerHTML = t; note.hidden = false;
-    } else note.hidden = true;
+    if (bf && r.ok) { note.innerHTML = 'Ton objectif <b class="num">' + fmt(r.target) + " kcal</b> par jour"; note.hidden = false; }
+    else note.hidden = true;
     // Courbe
-    var avail = METRICS.filter(function (m) { return list.some(function (b) { return val(b, m[0]) != null; }); });
-    $("bChartWrap").hidden = !list.length;
-    if (list.length) {
+    var avail = METRICS.filter(function (m) { return list.filter(function (b) { return val(b, m[0]) != null; }).length >= 2; });
+    $("bChartWrap").hidden = !avail.length;
+    if (avail.length) {
       if (!avail.some(function (m) { return m[0] === metric; })) metric = avail[0][0];
-      $("bMetric").innerHTML = avail.map(function (m) { return '<option value="' + m[0] + '"' + (m[0] === metric ? " selected" : "") + ">" + m[1] + "</option>"; }).join("");
-      var pts = list.filter(function (b) { return val(b, metric) != null; });
-      var md = METRICS.filter(function (m) { return m[0] === metric; })[0];
-      $("bChart").innerHTML = pts.length >= 2 ? chart(pts, metric, md[1]) : '<p class="empty">Enregistre un deuxième bilan pour voir la courbe.</p>';
+      $("bMetric").innerHTML = avail.length > 1 ? avail.map(function (m) { return '<button type="button" data-m="' + m[0] + '" aria-pressed="' + (m[0] === metric) + '">' + m[1] + "</button>"; }).join("") : "";
+      var md = avail.filter(function (m) { return m[0] === metric; })[0];
+      $("bChart").innerHTML = chart(list.filter(function (b) { return val(b, metric) != null; }), metric, md[1]);
     }
     // Historique
-    $("bList").innerHTML = list.length ? list.slice().reverse().slice(0, 12).map(function (b) {
+    $("bList").innerHTML = list.slice().reverse().slice(0, 12).map(function (b) {
       var bits = [];
       if (b.weight != null) bits.push(fmt1(b.weight) + " kg");
-      if (b.fat != null) bits.push(fmt1(b.fat) + " % de masse grasse");
-      var lean = val(b, "lean"); if (lean != null) bits.push(fmt1(lean) + " kg de masse maigre");
-      if (b.muscle != null) bits.push(fmt1(b.muscle) + " kg de muscle");
-      if (b.water != null) bits.push(fmt1(b.water) + " % d'eau");
-      if (b.visc != null) bits.push("viscérale " + fmt1(b.visc));
-      if (b.bone != null) bits.push("os " + fmt1(b.bone) + " kg");
-      if (b.bmr != null) bits.push(fmt(b.bmr) + " kcal au repos");
-      return '<li><span style="min-width:0"><b>' + esc(A.dateLabel(b.date)) + '</b> <span class="small muted">· ' + esc(SOURCES[b.src] || "Autre") +
-        '</span><br><span class="small muted num">' + esc(bits.join(" · ")) + '</span></span><button class="icon-btn" data-bdel="' + esc(b.id) +
-        '" aria-label="Supprimer ce bilan"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></li>';
-    }).join("") : '<li class="empty">Aucun bilan pour l\'instant.</li>';
+      if (b.fat != null) bits.push(fmt1(b.fat) + " %");
+      return '<li><span>' + esc(A.dateLabel(b.date)) + '</span><span style="display:flex;align-items:center;gap:6px"><b class="num">' + esc(bits.join(" · ")) +
+        '</b><button class="icon-btn" data-bdel="' + esc(b.id) +
+        '" aria-label="Supprimer ce bilan"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></span></li>';
+    }).join("");
     $("bOpen").hidden = editing; $("bForm").hidden = !editing;
     if (window.BilansNative) window.BilansNative.decorate();
   }
@@ -148,7 +133,7 @@
     $("bDate").value = A.todayKey(); $("bDate").max = A.todayKey();
     FIELDS.forEach(function (f) { $(f[1]).value = ""; });
     var w = st().profile.weight; if (w) $("bWeight").value = w;
-    $("bError").hidden = true;
+    $("bError").hidden = true; document.querySelector("#bForm details").open = false;
     render(); $("bFat").focus();
   }
   function num(id) { var v = String($(id).value).replace(",", ".").trim(); return v === "" ? null : parseFloat(v); }
@@ -164,7 +149,7 @@
     var err = $("bError");
     if (!errs.length && b.weight == null && b.fat == null) errs = null;
     if (errs === null || errs.length) {
-      err.textContent = errs === null ? "Indique au moins le poids ou la masse grasse." : "Vérifie " + errs.join(", ") + ".";
+      err.textContent = errs === null ? "Indique ton poids ou ta masse grasse." : "Vérifie " + errs.join(", ") + ".";
       err.hidden = false; return;
     }
     if (b.lean != null && b.weight != null && b.lean >= b.weight) { err.textContent = "La masse maigre doit être plus petite que le poids."; err.hidden = false; return; }
@@ -178,12 +163,12 @@
     editing = false;
     A.renderProgress();
     var after = A.savedCalc();
-    A.toast(after.ok && before.ok && after.target !== before.target ? "Bilan enregistré. Nouvel objectif : " + fmt(after.target) + " kcal" : "Bilan enregistré, profil mis à jour");
+    A.toast(after.ok && before.ok && after.target !== before.target ? "Bilan enregistré. Nouvel objectif : " + fmt(after.target) + " kcal" : "Bilan enregistré");
   }
   $("bOpen").onclick = openForm;
   $("bCancel").onclick = function () { editing = false; render(); };
   $("bSave").onclick = saveForm;
-  $("bMetric").addEventListener("change", function () { metric = this.value; render(); });
+  $("bMetric").addEventListener("click", function (e) { var b = e.target.closest("[data-m]"); if (b) { metric = b.dataset.m; render(); } });
   $("bList").addEventListener("click", function (e) {
     var btn = e.target.closest("[data-bdel]");
     if (!btn) return;
@@ -260,13 +245,9 @@
   }
   window.BilansNative = {
     decorate: function () {
-      var btn = $("bHealth"), note = $("bHealthNote");
-      btn.hidden = false;
-      btn.textContent = linked() ? "Actualiser depuis " + NAME : "Importer depuis " + NAME;
-      note.hidden = false;
-      note.textContent = linked()
-        ? "Poids et masse grasse lus dans " + NAME + ", là où ta balance connectée les enregistre."
-        : "Si ta balance connectée envoie ses mesures dans " + NAME + ", l'appli peut y lire ton poids et ta masse grasse.";
+      var btn = $("bHealth");
+      btn.hidden = editing;
+      btn.textContent = (linked() ? "Actualiser depuis " : "Importer depuis ") + NAME;
     }
   };
   $("bHealth").onclick = function () { if (linked()) sync(false); else link(); };
