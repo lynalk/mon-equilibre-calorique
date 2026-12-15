@@ -66,25 +66,40 @@ Sur ton téléphone : **Ajouter au journal → Photo IA → Prendre une photo �
 
 ## Combien ça coûte ?
 
-Cloudflare est gratuit (jusqu'à 100 000 demandes par jour). Seule l'IA est payante, à la photo :
+Cloudflare est gratuit (jusqu'à 100 000 demandes par jour). Seule l'IA est payante, à la photo. L'appli réduit chaque photo à 1024 pixels avant l'envoi, ce qui baisse le prix sans gêner la reconnaissance.
 
-| Modèle (réglage `MODEL`) | Prix par photo, environ | 100 photos par mois |
+| Modèle (réglage `MODEL`) | Prix par photo, environ | Une personne qui prend 4 photos par jour, par mois | 100 personnes comme elle, par mois |
+|---|---|---|---|
+| `claude-haiku-5-5` (réglage par défaut, le moins cher) | 0,05 centime | 6 centimes | 6 € |
+| `claude-sonnet-5-5` (plus fin sur les portions) | 1 centime | 1,30 € | 130 € |
+| `claude-opus-5-5` (le plus précis) | 2 centimes | 2,60 € | 260 € |
+
+Ce sont des estimations, calculées avec les tarifs Anthropic de décembre 2026 (Haiku : 0,10 $ le million de « tokens » lus et 0,50 $ le million écrits ; une photo représente environ 1 500 tokens lus et 800 écrits). Le prix exact dépend de la photo et de la longueur de la réponse. Tu vois la dépense réelle dans console.anthropic.com.
+
+Pour changer de modèle ou de limite : modifie `wrangler.toml` (à la racine) et `relay/wrangler.toml` sur GitHub.
+
+## Limites par jour
+
+Le relais compte les analyses de chaque appareil et repart de zéro chaque nuit (heure de Paris) :
+
+| Réglage | Valeur | Ce que ça limite |
 |---|---|---|
-| `claude-opus-5-5` (le plus précis, réglage par défaut) | 2 à 3 centimes | 2 à 3 € |
-| `claude-sonnet-5-5` (très bon, moins cher) | environ 1 centime | environ 1 € |
-| `claude-haiku-5-5` (le plus économique, moins fin sur les portions) | moins d'un dixième de centime | moins de 10 centimes |
+| `DAILY_PHOTOS` | 4 | photos IA (plat ou étiquette) par appareil et par jour |
+| `DAILY_TEXTS` | 20 | repas dictés et bilans du coach par appareil et par jour |
+| `DAILY_TOTAL` | 500 | toutes les analyses de tous les utilisateurs, par jour |
 
-Ce sont des estimations : le prix exact dépend de la photo et de la longueur de la réponse. Tu vois la dépense réelle dans console.anthropic.com.
+`DAILY_TOTAL` est ton plafond : avec Haiku, 500 analyses par jour coûtent au pire environ 30 centimes par jour, soit 9 € par mois. Quand tu auras plus d'utilisateurs, monte ce chiffre.
 
-Pour changer de modèle : Cloudflare → ton Worker → Paramètres → Variables → `MODEL`, ou modifie `relay/wrangler.toml` sur GitHub.
+Une personne qui a atteint sa limite voit un message qui l'invite à revenir demain ou à utiliser la recherche et le code-barres, qui sont gratuits.
 
 ## Protections contre les abus
 
 - **Limite de dépense** sur console.anthropic.com (étape 1) : le plafond qui protège ton porte-monnaie.
+- **Limites par jour** ci-dessus, par appareil, par adresse IP et au total.
 - **Seuls ton site et l'appli iPhone** peuvent appeler le relais (`ALLOWED_ORIGINS` dans `relay/wrangler.toml`).
 - **6 analyses par minute maximum** par personne (adresse IP).
 - **Photos limitées** à environ 1,5 Mo (l'appli les réduit avant l'envoi, ce qui baisse aussi le coût).
-- Le relais ne fait **que** deux choses : analyser un plat et lire une étiquette. Personne ne peut s'en servir pour discuter librement avec Claude à tes frais.
+- Le relais ne fait **que** quatre choses : analyser un plat, lire une étiquette, comprendre un repas décrit et écrire le bilan du coach. Personne ne peut s'en servir pour discuter librement avec Claude à tes frais.
 
 Si un jour tu veux tout couper : supprime le secret `ANTHROPIC_API_KEY` dans Cloudflare, ou désactive la clé sur console.anthropic.com.
 

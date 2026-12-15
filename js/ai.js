@@ -35,7 +35,24 @@ window.AI = (function () {
   /* true si l'appli peut analyser des photos */
   async function available() { return !!(await mode()); }
 
-  /* Réduit la photo (souvent 12 Mpx) en JPEG ~1280 px : envoi rapide et coût IA plus bas. */
+  /* Identifiant anonyme de cet appareil (tiré au hasard, sans lien avec la personne) :
+     il sert au relais à compter les analyses du jour. */
+  function deviceId() {
+    var k = "mon-equilibre.device", id = "";
+    try { id = localStorage.getItem(k) || ""; } catch (e) { /* stockage bloqué */ }
+    if (!/^[A-Za-z0-9_-]{16,64}$/.test(id)) {
+      var a = new Uint8Array(16);
+      crypto.getRandomValues(a);
+      id = Array.prototype.map.call(a, function (b) { return ("0" + b.toString(16)).slice(-2); }).join("");
+      try { localStorage.setItem(k, id); } catch (e) { /* stockage bloqué */ }
+    }
+    return id;
+  }
+
+  /* Ce que le relais a répondu sur la limite du jour : { left, limit } ou null */
+  var quota = null;
+
+  /* Réduit la photo (souvent 12 Mpx) en JPEG ~1024 px : envoi rapide et coût IA plus bas. */
   function toJpegBase64(file, maxSide) {
     return new Promise(function (resolve, reject) {
       var url = URL.createObjectURL(file);
@@ -49,7 +66,7 @@ window.AI = (function () {
         ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
         ctx.drawImage(img, 0, 0, c.width, c.height);
         URL.revokeObjectURL(url);
-        resolve(c.toDataURL("image/jpeg", 0.85).split(",")[1]);
+        resolve(c.toDataURL("image/jpeg", 0.8).split(",")[1]);
       };
       img.onerror = function () { URL.revokeObjectURL(url); reject({ code: "image_rejected" }); };
       img.src = url;
@@ -58,8 +75,9 @@ window.AI = (function () {
 
   async function callRelay(kind, file, hint, signal) {
     var payload = file
-      ? { kind: kind, image: await toJpegBase64(file, 1280), media_type: "image/jpeg", hint: hint || "" }
+      ? { kind: kind, image: await toJpegBase64(file, 1024), media_type: "image/jpeg", hint: hint || "" }
       : { kind: kind, text: hint || "" };
+    payload.device = deviceId();
     var ctl = new AbortController();
     var t = setTimeout(function () { ctl.abort(); }, 90000);
     if (signal) {
@@ -81,7 +99,8 @@ window.AI = (function () {
     }
     var d = null;
     try { d = await r.json(); } catch (e) { /* réponse vide */ }
-    if (!r.ok || !d || !d.result) throw { code: (d && d.error) || "network" };
+    if (!r.ok || !d || !d.result) throw { code: (d && d.error) || "network", limit: d && d.limit };
+    if (file) quota = typeof d.left === "number" ? { left: d.left, limit: d.limit } : null;
     return d.result;
   }
 
@@ -195,6 +214,10 @@ window.AI = (function () {
         return "Tu n'as pas autorisé l'appli à utiliser Claude. Recharge la page pour qu'elle te le redemande.";
       case "sampling_disabled":
         return "Claude n'est pas disponible pour ce compte.";
+      case "daily_limit":
+        return "Tu as utilisé tes " + (e.limit > 0 ? e.limit + " " : "") + "analyses IA d'aujourd'hui. Elles reviennent demain. En attendant, ajoute ton repas avec la recherche ou le code-barres.";
+      case "daily_total":
+        return "L'IA a atteint sa limite pour aujourd'hui. Elle revient demain. En attendant, utilise la recherche ou le code-barres.";
       case "rate_limited":
         return "Trop d'analyses d'un coup, ou limite d'utilisation atteinte. Réessaie dans un moment.";
       case "session_expired":
@@ -214,5 +237,8 @@ window.AI = (function () {
     }
   }
 
-  return { available: available, analyzeDish: analyzeDish, describeMeal: describeMeal, coach: coach, readLabel: readLabel, errorText: errorText };
+  /* Photos IA restantes aujourd'hui sur cet appareil, ou null si inconnu */
+  function photosLeft() { return quota ? quota.left : null; }
+
+  return { available: available, photosLeft: photosLeft, analyzeDish: analyzeDish, describeMeal: describeMeal, coach: coach, readLabel: readLabel, errorText: errorText };
 })();
