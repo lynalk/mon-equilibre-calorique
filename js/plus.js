@@ -97,15 +97,20 @@
   $("actsList").addEventListener("click", function (e) {
     var b = e.target.closest("[data-actdel]"); if (!b) return;
     var s = st(), d = A.day();
+    /* Une séance venue du téléphone qu'on supprime ne doit pas revenir à la lecture suivante. */
+    (s.acts[d] || []).forEach(function (x) {
+      if (x.id === b.dataset.actdel && x.hid) s.profile.healthSkip = (s.profile.healthSkip || []).concat([x.hid]).slice(-200);
+    });
     s.acts[d] = (s.acts[d] || []).filter(function (x) { return x.id !== b.dataset.actdel; });
     if (!s.acts[d].length) delete s.acts[d];
     A.save(); A.renderJournal();
   });
   function renderActs() {
     var list = A.actsOf();
-    $("actsTotal").textContent = list.length ? "≈ " + fmt(A.actsKcal()) + " kcal dépensées" : "";
+    var measured = A.measuredOf();
+    $("actsTotal").textContent = measured ? fmt(A.movedKcal()) + " kcal actives" : list.length ? "≈ " + fmt(A.actsKcal()) + " kcal dépensées" : "";
     $("actsList").innerHTML = list.length ? list.map(function (x) {
-      return '<li class="item"><div style="min-width:0"><div class="name">' + esc(x.name) + '</div><div class="meta num">' + fmt(x.min) + ' min</div></div><span class="kcal num">' +
+      return '<li class="item"><div style="min-width:0"><div class="name">' + esc(x.name) + '</div><div class="meta num">' + fmt(x.min) + " min" + (x.hid ? " · " + esc(x.src || "auto") : "") + '</div></div><span class="kcal num">' +
         fmt(x.kcal) + '</span><button class="icon-btn" data-actdel="' + x.id + '" aria-label="Supprimer ' + esc(x.name) + '">' + X_ICON + "</button></li>";
     }).join("") : '<li class="empty">Aucune séance notée ce jour-là.</li>';
   }

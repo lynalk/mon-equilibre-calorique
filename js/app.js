@@ -29,7 +29,7 @@ function entryFrom(f, g, meal) {
 function freshState() {
   return { profileSaved: false,
     profile: { sex: "f", age: "", height: "", weight: "", bodyfat: "", activity: "1.375", goal: "0", stepGoal: 8000, addSteps: false },
-    days: {}, myFoods: [], weights: {}, steps: {}, water: {}, favs: [], meals: [], acts: {}, favRecipes: [], bilans: [] };
+    days: {}, myFoods: [], weights: {}, steps: {}, water: {}, favs: [], meals: [], acts: {}, favRecipes: [], bilans: [], moves: {} };
 }
 function load() {
   try {
@@ -38,7 +38,7 @@ function load() {
       var s = JSON.parse(raw);
       if (s && s.profile && s.days) {
         s.myFoods = s.myFoods || []; s.weights = s.weights || {}; s.steps = s.steps || {}; s.water = s.water || {};
-        s.favs = s.favs || []; s.meals = s.meals || []; s.acts = s.acts || {}; s.favRecipes = s.favRecipes || []; s.bilans = s.bilans || [];
+        s.favs = s.favs || []; s.meals = s.meals || []; s.acts = s.acts || {}; s.favRecipes = s.favRecipes || []; s.bilans = s.bilans || []; s.moves = s.moves || {};
         if (!s.profile.stepGoal) s.profile.stepGoal = 8000;
         if (s.example) return freshState(); // anciennes données d'exemple : on repart de zéro
         if (s.profileSaved === undefined) s.profileSaved = calc(s.profile).ok;
@@ -96,10 +96,34 @@ function stepsOf(k) { return state.steps[k || day] || 0; }
 function waterOf(k) { return state.water[k || day] || 0; }
 /* Objectif du jour : objectif du profil, plus les pas si l'option est cochée. */
 function actsOf(k) { return state.acts[k || day] || []; }
-function actsKcal(k) { return actsOf(k).reduce(function (a, x) { return a + (x.kcal || 0); }, 0); }
-/* Calories « bougées » ajoutées à l'objectif quand l'option du profil est cochée : pas + activités. */
-function moveKcal(k) { return state.profile.addSteps ? stepsKcal(stepsOf(k)) + actsKcal(k) : 0; }
-function dayTarget(r, k) { return r.ok ? r.target + Math.round(moveKcal(k) / 10) * 10 : 0; }
+/* Calories actives mesurées par le téléphone ou la montre ce jour-là (Apple Santé, Health Connect), 0 si rien. */
+function measuredOf(k) { return state.moves[k || day] || 0; }
+/* Activités à compter en plus. Une séance venue du téléphone (x.hid) est déjà dans la mesure du jour quand il y en a une ;
+   sinon on retire la part de ses pas (x.over), déjà comptée avec les pas. */
+function actsKcal(k) {
+  var m = measuredOf(k);
+  return actsOf(k).reduce(function (a, x) { return a + (x.hid ? (m ? 0 : Math.max(0, (x.kcal || 0) - (x.over || 0))) : (x.kcal || 0)); }, 0);
+}
+/* Calories bougées du jour : la mesure du téléphone ou de la montre si elle existe, sinon l'estimation par les pas. */
+function movedKcal(k) { return (measuredOf(k) || stepsKcal(stepsOf(k))) + actsKcal(k); }
+/* Ajoutées à l'objectif quand l'option du profil est cochée. */
+function moveKcal(k) { return state.profile.addSteps ? movedKcal(k) : 0; }
+/* Dépense du jour. Sans mesure : dépense du profil (coefficient d'activité), plus les pas et activités si l'option est cochée.
+   Avec une mesure du téléphone ou de la montre : métabolisme de base × 1,2 (repos, digestion) + calories bougées,
+   à la place du coefficient du profil, pour ne pas compter l'activité deux fois. La journée en cours n'est pas finie :
+   on n'y descend pas sous la dépense du profil. */
+function daySpend(r, k) {
+  if (!measuredOf(k)) return r.tdee + moveKcal(k);
+  var real = r.bmr * 1.2 + movedKcal(k);
+  return (k || day) === todayKey() ? Math.max(r.tdee, real) : real;
+}
+/* Objectif du jour : celui du profil, relevé par ce qui a été bougé si l'option est cochée. Jamais abaissé. */
+function dayTarget(r, k) {
+  if (!r.ok) return 0;
+  if (!state.profile.addSteps) return r.target;
+  var extra = measuredOf(k) ? Math.max(0, daySpend(r, k) - r.tdee) : moveKcal(k);
+  return r.target + Math.round(extra / 10) * 10;
+}
 
 /* ---------- Utilitaires ---------- */
 var $ = function (id) { return document.getElementById(id); };
@@ -153,11 +177,11 @@ function renderJournal() {
   // Bilan : métabolisme de base, dépense estimée, écart du jour
   var bal = $("balance");
   if (r.ok) {
-    var spend = r.tdee + moveKcal();
+    var spend = daySpend(r);
     var diff = Math.round(tot.k - spend);
     bal.hidden = false;
     bal.innerHTML = '<div><span>Métabolisme de base</span><b class="num">' + fmt(r.bmr) + '</b></div>' +
-      '<div><span>Dépense estimée</span><b class="num">' + fmt(spend) + '</b></div>' +
+      '<div><span>' + (measuredOf() ? "Dépense mesurée" : "Dépense estimée") + '</span><b class="num">' + fmt(spend) + '</b></div>' +
       '<div><span>' + (diff <= 0 ? "Déficit du jour" : "Surplus du jour") + '</span><b class="num ' + (diff <= 0 ? "neg" : "pos") + '">' + (diff > 0 ? "+" : "−") + fmt(Math.abs(diff)) + '</b></div>';
   } else bal.hidden = true;
   // Pas
@@ -1089,7 +1113,7 @@ window.App = {
   hooks: hooks, MEALS: MEALS, DAY_SLOT: DAY_SLOT, FOODS: FOODS, $: $, fmt: fmt, fmt1: fmt1, esc: esc, newId: newId, shift: shift, parseKey: parseKey, todayKey: todayKey,
   day: function () { return day; }, entries: entries, dayTotal: dayTotal, savedCalc: savedCalc, dayTarget: dayTarget,
   calc: calc, dateLabel: dateLabel, renderProgress: renderProgress,
-  waterOf: waterOf, actsOf: actsOf, actsKcal: actsKcal, stepsKcal: stepsKcal, pushEntries: pushEntries, renderJournal: renderJournal,
+  waterOf: waterOf, actsOf: actsOf, actsKcal: actsKcal, measuredOf: measuredOf, movedKcal: movedKcal, stepsKcal: stepsKcal, pushEntries: pushEntries, renderJournal: renderJournal,
   statusBox: statusBox, openSheet: openSheet
 };
 
