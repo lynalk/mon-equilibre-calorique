@@ -305,7 +305,7 @@
       <button class="icon-btn" id="closeSheet" aria-label="Fermer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <div class="sheet-body">
-      <div class="field"><label for="mealSel">Repas</label><select id="mealSel"></select></div>
+      <div class="field" id="mealField"><label for="mealSel">Repas</label><select id="mealSel"></select></div>
 
       <div class="tabs4" id="modeTabs" role="group" aria-label="Mode d'ajout">
         <button type="button" data-v="search" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>Chercher</button>
@@ -334,7 +334,9 @@
           <video id="scanVideo" playsinline muted></video>
           <div class="scan-frame" aria-hidden="true"></div>
           <div class="scan-ok" id="scanOk" role="status" aria-live="polite"></div>
+          <div class="scan-count num" id="scanCount" hidden></div>
         </div>
+        <p class="scan-hint" id="scanHint">Passe tes produits un par un</p>
         <div id="bcStatus" hidden></div>
         <ul class="basket" id="basket" hidden></ul>
         <button class="btn" id="basketAdd" type="button" hidden>Ajouter</button>

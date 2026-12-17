@@ -317,3 +317,45 @@ textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 @keyframes av-breathe{50%{transform:scale(1.03,.97)}}
 @keyframes av-hop{0%,100%{transform:translateY(0)}40%{transform:translateY(-5px) scale(.98,1.03)}60%{transform:translateY(0) scale(1.04,.96)}}
 @keyframes av-pop{0%{transform:scale(.8)}55%{transform:scale(1.12)}100%{transform:scale(1)}}
+/* ----- Scan en continu : caméra, liste des produits vus, un seul bouton ----- */
+.fabs{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(var(--nav-h) + env(safe-area-inset-bottom,0px) + 14px);z-index:5;display:flex;gap:10px}
+.fab{display:flex;align-items:center;gap:8px;border:0;border-radius:999px;padding:13px 18px;min-height:50px;background:var(--accent);color:var(--accent-fg);font-weight:600;box-shadow:0 6px 18px rgb(0 0 0 / .22);cursor:pointer}
+.fab[hidden]{display:none}
+.fab input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.fab .spin{display:none;border-color:rgb(255 255 255 / .35);border-top-color:#fff}
+.fab.busy .spin{display:block}.fab.busy svg{display:none}.fab.busy{opacity:.9}
+.fab:focus-within{outline:2px solid var(--fg);outline-offset:2px}
+.item-main{min-width:0;cursor:pointer}
+.fab svg{width:22px;height:22px}
+#view-journal{padding-bottom:64px}
+.scan-live{position:relative;border-radius:16px;overflow:hidden;background:#000;height:min(34vh,260px);flex:none}
+.scan-live video{width:100%;height:100%;object-fit:cover;display:block}
+.scan-frame{position:absolute;inset:14% 12%;border-radius:14px;
+  background:
+    linear-gradient(#fff,#fff) left top/26px 3px, linear-gradient(#fff,#fff) left top/3px 26px,
+    linear-gradient(#fff,#fff) right top/26px 3px, linear-gradient(#fff,#fff) right top/3px 26px,
+    linear-gradient(#fff,#fff) left bottom/26px 3px, linear-gradient(#fff,#fff) left bottom/3px 26px,
+    linear-gradient(#fff,#fff) right bottom/26px 3px, linear-gradient(#fff,#fff) right bottom/3px 26px;
+  background-repeat:no-repeat;opacity:.9;pointer-events:none}
+.scan-ok{position:absolute;left:50%;top:10px;transform:translateX(-50%);max-width:88%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:var(--good);color:#fff;border-radius:999px;padding:6px 14px;font-size:.85rem;font-weight:600;opacity:0;transition:opacity .15s;pointer-events:none}
+.scan-ok.show{opacity:1}
+.basket{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;flex:none}
+.basket li{display:flex;align-items:center;gap:10px;padding:8px 12px;border-top:1px solid var(--line)}
+.basket li:first-child{border-top:0}
+.bname{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;text-align:left;border:0;background:transparent;padding:0;color:inherit}
+.bname b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bstep{display:flex;align-items:center;gap:4px;flex:none}
+.bstep button{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--fg);font-size:1.1rem;line-height:1}
+.bstep b{min-width:22px;text-align:center}
+.bk{flex:none;min-width:44px;text-align:right;font-family:var(--font-display);font-size:1.25rem;font-weight:700}
+#basketAdd{min-height:54px;font-size:1.05rem;flex:none;position:sticky;bottom:0;z-index:2;box-shadow:0 -10px 14px 2px var(--surface)}
+.scan-hint{margin:0;text-align:center;font-weight:600;font-size:1rem;flex:none}
+.scan-count{position:absolute;right:10px;bottom:10px;min-width:44px;height:44px;padding:0 10px;border-radius:999px;background:var(--accent);color:var(--accent-fg);display:grid;place-items:center;font-size:1.35rem;font-weight:700;box-shadow:0 2px 8px rgb(0 0 0 / .3)}
+.scan-count[hidden]{display:none}
+/* Ouvert par le bouton Scanner : ni choix du repas ni onglets, la liste et le bouton restent à l'écran */
+.scan-only #mealField,.scan-only #modeTabs{display:none}
+.scan-only .sheet{max-height:94%}
+.scan-only .scan-live{height:min(28vh,230px)}
+.scan-more{flex:none}
+.scan-more summary{cursor:pointer;color:var(--muted);font-size:.88rem;font-weight:600;padding:4px 0}
+.toast{max-width:92vw;text-align:center;border-radius:18px;bottom:calc(var(--nav-h) + env(safe-area-inset-bottom,0px) + 78px)}
