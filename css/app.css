@@ -355,3 +355,16 @@ textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .scan-more{flex:none}
 .scan-more summary{cursor:pointer;color:var(--muted);font-size:.88rem;font-weight:600;padding:4px 0}
 .toast{max-width:92vw;text-align:center;border-radius:18px;bottom:calc(var(--nav-h) + env(safe-area-inset-bottom,0px) + 78px)}
+
+/* Profil « Homme » : mêmes écrans en bleu (js/avatar.js pose data-sexe="h" sur <html>). Profil « Femme » : rose. */
+:root[data-sexe="h"]{
+  --bg:#F1F5FB; --surface:#FBFDFF; --sunken:#E3EBF6; --fg:#22303F; --muted:#63768B; --line:#D6E1EF;
+  --accent:#2C68B0; --accent-fg:#FFFFFF; --accent-soft:#DAE8F8; --warm:#A3324A; --warm-soft:#F6D8DE;
+  --blush:#C5D8F0; --rose:#8DAEDB; --water:#6FA9BF;
+  --prot:#2C68B0; --gluc:#8F8AD0; --lip:#7CBFD9;
+  --ok-soft:#E4E6F6; --ok:#4B4F8C;
+}
+:root[data-sexe="h"] .av{--av-body:#A9C9F3;--av-shade:#8CB2E6;--av-cheek:#6E9BDD;--av-ink:#1F2D45;--av-acc:#2C68B0}
+:root[data-sexe="h"] .av.m-triste{--av-body:#B9C4D6;--av-shade:#A3B0C6;--av-cheek:#93A3BE}
+:root[data-sexe="h"] .av.m-ballonne{--av-body:#B5C0EE;--av-shade:#9AA6E0;--av-cheek:#8792D6}
+:root[data-sexe="h"] .av.m-bof{--av-body:#B4CBEA;--av-shade:#9DB8DE}
