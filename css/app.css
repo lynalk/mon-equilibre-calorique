@@ -8,13 +8,10 @@
   --prot:#BF3F74; --gluc:#A98BCB; --lip:#EE9DB4;
   --font-display:"Cormorant Garamond", "Times New Roman", serif;
   --font-text:"Jost", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --r:16px; --nav-h:64px;
+  --r:16px; --nav-h:64px; color-scheme:light;
 }
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#1D1519; --surface:#291E24; --sunken:#22181D; --fg:#F6E8EE; --muted:#B99FAA; --line:#3F2D36;
-  --accent:#F08FB6; --accent-fg:#2B1220; --accent-soft:#4A2A3A; --warm:#FF9DAE; --warm-soft:#4F2432;
-  --blush:#5C404B; --rose:#E3A7BA; --water:#9DC0D1;
-  --prot:#F08FB6; --gluc:#C4A9E0; --lip:#F4BBC9; color-scheme:dark}}
+/* Appli toujours claire (demande de Lyna, décembre 2026) : le thème sombre ne suit plus le réglage du téléphone.
+   Il reste disponible avec data-theme="dark" sur <html>. */
 :root[data-theme="dark"]{
   --bg:#1D1519; --surface:#291E24; --sunken:#22181D; --fg:#F6E8EE; --muted:#B99FAA; --line:#3F2D36;
   --accent:#F08FB6; --accent-fg:#2B1220; --accent-soft:#4A2A3A; --warm:#FF9DAE; --warm-soft:#4F2432;
@@ -270,7 +267,6 @@ textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 
 /* Étiquette repère d'un aliment (js/score.js) : forme + mot, jamais la couleur seule */
 :root{--good:#5E7F5A;--good-soft:#E3ECDD;--ok-soft:#EFE4F4;--ok:#6C4A86}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--good:#A9C7A2;--good-soft:#2E3A2C;--ok-soft:#3A2C47;--ok:#C9B0E3}}
 :root[data-theme="dark"]{--good:#A9C7A2;--good-soft:#2E3A2C;--ok-soft:#3A2C47;--ok:#C9B0E3}
 .score{display:inline-flex;align-items:center;gap:5px;margin-top:4px;border-radius:999px;padding:2px 9px;font-size:.72rem;font-weight:600;line-height:1.5;white-space:nowrap}
 .score i{font-style:normal;font-size:.6rem}
