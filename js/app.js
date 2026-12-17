@@ -634,7 +634,7 @@ $("addFood").onclick = function () {
 };
 
 /* Code-barres : la caméra reste ouverte, chaque produit vu rejoint la liste, un seul bouton ajoute tout */
-var currentCode = "", basket = [], scanCam = null, scanRun = 0, scanSeen = {}, scanPending = {}, sheetRun = 0, okT;
+var currentCode = "", checking = null, basket = [], scanCam = null, scanRun = 0, scanSeen = {}, scanPending = {}, sheetRun = 0, okT;
 function mealNow() { var h = new Date().getHours(); return h < 11 ? "pdj" : h < 15 ? "dej" : h < 18 ? "col" : "din"; }
 function unitGrams(f) { return (f.portions && f.portions[0] && f.portions[0][1]) || f.serving || 100; }
 function basketKcal() { return basket.reduce(function (a, it) { return a + Math.round(it.food.kcal * it.grams / 100) * it.n; }, 0); }
@@ -642,7 +642,7 @@ function basketCount() { return basket.reduce(function (a, it) { return a + it.n
 function renderBasket() {
   $("basket").hidden = !basket.length; $("basketAdd").hidden = !basket.length;
   $("basket").innerHTML = basket.map(function (it, i) {
-    return '<li><span class="bname"><b>' + esc(it.food.name) + '</b><span class="small muted num">' + fmt(it.grams) + " g</span></span>" +
+    return '<li><button type="button" class="bname" data-check="' + i + '" aria-label="Vérifier ' + esc(it.food.name) + '"><b>' + esc(it.food.name) + '</b><span class="small muted num">' + fmt(it.grams) + " g</span></button>" +
       '<span class="bstep"><button type="button" data-b="-" data-i="' + i + '" aria-label="Un de moins">−</button><b class="num">' + it.n +
       '</b><button type="button" data-b="+" data-i="' + i + '" aria-label="Un de plus">+</button></span>' +
       '<span class="bk num">' + fmt(Math.round(it.food.kcal * it.grams / 100) * it.n) + "</span></li>";
@@ -659,6 +659,16 @@ function addToBasket(f) {
   if (navigator.vibrate) { try { navigator.vibrate(40); } catch (e) {} }
 }
 $("basket").addEventListener("click", function (e) {
+  /* vérification facultative : un appui sur le nom ouvre la fiche du produit */
+  var ck = e.target.closest("[data-check]");
+  if (ck && basket[+ck.dataset.check]) {
+    checking = basket[+ck.dataset.check];
+    var cf = checking.food;
+    currentCode = cf.barcode || ""; $("labelStep").hidden = true; statusBox($("bcStatus"), "", "");
+    showProductForm({ name: cf.name, kcal: cf.kcal, p: cf.p, c: cf.c, f: cf.f, serving: checking.grams }, "");
+    $("productForm").scrollIntoView({ block: "nearest" });
+    return;
+  }
   var b = e.target.closest("[data-b]"); if (!b) return;
   var it = basket[+b.dataset.i]; if (!it) return;
   it.n += b.dataset.b === "+" ? 1 : -1;
@@ -694,7 +704,7 @@ function onScanCode(code) {
   lookupCode(code);
 }
 function resetBarcode() {
-  currentCode = ""; $("bcCode").value = "";
+  currentCode = ""; checking = null; $("bcCode").value = "";
   statusBox($("bcStatus"), "", "");
   $("labelStep").hidden = true; $("productForm").hidden = true;
   renderBasket();
@@ -749,7 +759,7 @@ function showProductForm(p, source) {
   $("pfSource").textContent = source;
   $("pfName").focus();
 }
-$("lbManualBtn").onclick = function () { $("labelStep").hidden = true; statusBox($("bcStatus"), "", ""); showProductForm({}, ""); };
+$("lbManualBtn").onclick = function () { checking = null; $("labelStep").hidden = true; statusBox($("bcStatus"), "", ""); showProductForm({}, ""); };
 $("lbManualBtn").onkeydown = function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); this.click(); } };
 $("lbCamera").addEventListener("change", async function () {
   var file = this.files[0]; this.value = "";
@@ -763,6 +773,7 @@ $("lbCamera").addEventListener("change", async function () {
     if (!r.readable) { statusBox($("bcStatus"), "err", "Étiquette illisible. Reprends la photo bien à plat, ou saisis les valeurs toi-même."); return; }
     statusBox($("bcStatus"), "", "");
     $("labelStep").hidden = true;
+    checking = null;
     showProductForm(r, "Valeurs lues par l'IA, à vérifier.");
   } catch (e) {
     if (ctl !== aiCtl) return;
@@ -781,7 +792,12 @@ $("pfSave").onclick = function () {
   state.myFoods = state.myFoods.filter(function (x) { return !(f.barcode && x.barcode === f.barcode); });
   state.myFoods.unshift(f); save();
   $("productForm").hidden = true;
-  addToBasket(f);
+  if (checking && basket.indexOf(checking) > -1) {
+    /* fiche corrigée : la ligne de la liste garde sa quantité */
+    var oldId = checking.food.id;
+    state.myFoods = state.myFoods.filter(function (x) { return x.id !== oldId; }); save();
+    checking.food = f; checking.grams = unitGrams(f); checking = null; renderBasket();
+  } else { checking = null; addToBasket(f); }
 };
 
 /* Photo IA */
