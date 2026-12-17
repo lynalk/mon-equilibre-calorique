@@ -32,6 +32,9 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Caméra : scan des codes-barres en continu -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <!-- Santé : l'appli lit seulement les pas, les séances de sport, les calories actives, le poids et la masse grasse. Les autres autorisations ajoutées par le module santé sont retirées. -->
     <uses-permission android:name="android.permission.health.WRITE_STEPS" tools:node="remove" />
