@@ -348,7 +348,14 @@ textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .bstep button{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--fg);font-size:1.1rem;line-height:1}
 .bstep b{min-width:22px;text-align:center}
 .bk{flex:none;min-width:44px;text-align:right;font-family:var(--font-display);font-size:1.25rem;font-weight:700}
-#basketAdd{min-height:52px;font-size:1.02rem;flex:none}
+#basketAdd{min-height:54px;font-size:1.05rem;flex:none;position:sticky;bottom:0;z-index:2;box-shadow:0 -10px 14px 2px var(--surface)}
+.scan-hint{margin:0;text-align:center;font-weight:600;font-size:1rem;flex:none}
+.scan-count{position:absolute;right:10px;bottom:10px;min-width:44px;height:44px;padding:0 10px;border-radius:999px;background:var(--accent);color:var(--accent-fg);display:grid;place-items:center;font-size:1.35rem;font-weight:700;box-shadow:0 2px 8px rgb(0 0 0 / .3)}
+.scan-count[hidden]{display:none}
+/* Ouvert par le bouton Scanner : ni choix du repas ni onglets, la liste et le bouton restent à l'écran */
+.scan-only #mealField,.scan-only #modeTabs{display:none}
+.scan-only .sheet{max-height:94%}
+.scan-only .scan-live{height:min(28vh,230px)}
 .scan-more{flex:none}
 .scan-more summary{cursor:pointer;color:var(--muted);font-size:.88rem;font-weight:600;padding:4px 0}
 .toast{max-width:92vw;text-align:center;border-radius:18px;bottom:calc(var(--nav-h) + env(safe-area-inset-bottom,0px) + 78px)}
