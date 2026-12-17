@@ -1,25 +1,25 @@
 /* Layout : appli mobile à une colonne, en-tête collant avec la date, barre d'onglets fixe en bas. */
-/* Charte Le Reformer by LK : crème, rose poudré, terracotta. Appli mobile à une colonne,
+/* Charte Le Reformer by LK : crème rosée et tons roses (demande de Lyna, décembre 2026). Appli mobile à une colonne,
    en-tête collant avec le logo et la date, barre d'onglets fixe en bas. */
 :root{
-  --bg:#F7F1EA; --surface:#FFFCF8; --sunken:#F1E6DC; --fg:#3B2A26; --muted:#86706A; --line:#EADBD0;
-  --accent:#B5654A; --accent-fg:#FFFFFF; --accent-soft:#F4E1D8; --warm:#A8433A; --warm-soft:#F6DCD6;
-  --blush:#E8C4C0; --rose:#C98F8A; --water:#7FA3B5;
-  --prot:#B5654A; --gluc:#D2A86B; --lip:#C98F8A;
+  --bg:#FBF2F5; --surface:#FFFBFC; --sunken:#F6E4EA; --fg:#3A2430; --muted:#876B77; --line:#F0D8E0;
+  --accent:#BF3F74; --accent-fg:#FFFFFF; --accent-soft:#FBDDE8; --warm:#8C2343; --warm-soft:#F6D3DB;
+  --blush:#F3C6D4; --rose:#DC8FA8; --water:#7FA3B5;
+  --prot:#BF3F74; --gluc:#A98BCB; --lip:#EE9DB4;
   --font-display:"Cormorant Garamond", "Times New Roman", serif;
   --font-text:"Jost", system-ui, -apple-system, "Segoe UI", sans-serif;
   --r:16px; --nav-h:64px;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#1E1715; --surface:#29201D; --sunken:#221A18; --fg:#F3E8E1; --muted:#B49F97; --line:#3C2F2B;
-  --accent:#D98A6E; --accent-fg:#2A1712; --accent-soft:#45302A; --warm:#EE8F7F; --warm-soft:#4A2A25;
-  --blush:#5A4140; --rose:#D9A7A2; --water:#9DC0D1;
-  --prot:#D98A6E; --gluc:#E3BF85; --lip:#D9A7A2; color-scheme:dark}}
+  --bg:#1D1519; --surface:#291E24; --sunken:#22181D; --fg:#F6E8EE; --muted:#B99FAA; --line:#3F2D36;
+  --accent:#F08FB6; --accent-fg:#2B1220; --accent-soft:#4A2A3A; --warm:#FF9DAE; --warm-soft:#4F2432;
+  --blush:#5C404B; --rose:#E3A7BA; --water:#9DC0D1;
+  --prot:#F08FB6; --gluc:#C4A9E0; --lip:#F4BBC9; color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#1E1715; --surface:#29201D; --sunken:#221A18; --fg:#F3E8E1; --muted:#B49F97; --line:#3C2F2B;
-  --accent:#D98A6E; --accent-fg:#2A1712; --accent-soft:#45302A; --warm:#EE8F7F; --warm-soft:#4A2A25;
-  --blush:#5A4140; --rose:#D9A7A2; --water:#9DC0D1;
-  --prot:#D98A6E; --gluc:#E3BF85; --lip:#D9A7A2; color-scheme:dark}
+  --bg:#1D1519; --surface:#291E24; --sunken:#22181D; --fg:#F6E8EE; --muted:#B99FAA; --line:#3F2D36;
+  --accent:#F08FB6; --accent-fg:#2B1220; --accent-soft:#4A2A3A; --warm:#FF9DAE; --warm-soft:#4F2432;
+  --blush:#5C404B; --rose:#E3A7BA; --water:#9DC0D1;
+  --prot:#F08FB6; --gluc:#C4A9E0; --lip:#F4BBC9; color-scheme:dark}
 
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -269,9 +269,9 @@ textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .nav a{font-size:.72rem}
 
 /* Étiquette repère d'un aliment (js/score.js) : forme + mot, jamais la couleur seule */
-:root{--good:#5E7F5A;--good-soft:#E3ECDD;--ok-soft:#F3E6CE;--ok:#8A6A2C}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--good:#A9C7A2;--good-soft:#2E3A2C;--ok-soft:#40351F;--ok:#E3BF85}}
-:root[data-theme="dark"]{--good:#A9C7A2;--good-soft:#2E3A2C;--ok-soft:#40351F;--ok:#E3BF85}
+:root{--good:#5E7F5A;--good-soft:#E3ECDD;--ok-soft:#EFE4F4;--ok:#6C4A86}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--good:#A9C7A2;--good-soft:#2E3A2C;--ok-soft:#3A2C47;--ok:#C9B0E3}}
+:root[data-theme="dark"]{--good:#A9C7A2;--good-soft:#2E3A2C;--ok-soft:#3A2C47;--ok:#C9B0E3}
 .score{display:inline-flex;align-items:center;gap:5px;margin-top:4px;border-radius:999px;padding:2px 9px;font-size:.72rem;font-weight:600;line-height:1.5;white-space:nowrap}
 .score i{font-style:normal;font-size:.6rem}
 .score-good{background:var(--good-soft);color:var(--good)}
@@ -296,3 +296,24 @@ textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 @media (max-width:380px){#bStats{grid-template-columns:1fr 1fr 1fr}}
 .bscan[hidden]{display:none}
 .bscan{display:flex;align-items:center;justify-content:center;cursor:pointer}
+
+/* Bonjour + avatar qui réagit aux repas (js/avatar.js) */
+.hello{display:flex;align-items:center;gap:14px;padding:12px 16px;background:var(--accent-soft);border-color:transparent}
+.hello .av{flex:none;width:92px;height:92px}
+.hello .av svg{width:100%;height:100%;display:block;overflow:visible}
+.hello h1{font-size:1.7rem;line-height:1.1;overflow-wrap:anywhere}
+.hello .mood{font-size:1.05rem;font-weight:600;color:var(--accent);margin-top:4px}
+.hello .why{font-size:.85rem;color:var(--muted)}
+.av{--av-body:#F7A8C4;--av-shade:#EE8DB0;--av-cheek:#F26D9B;--av-ink:#4A2233;--av-acc:#BF3F74;--av-white:#FFFFFF}
+.av.m-triste{--av-body:#DDB7CC;--av-shade:#CDA2BA;--av-cheek:#D292AE}
+.av.m-ballonne{--av-body:#F2B0A8;--av-shade:#E7968F;--av-cheek:#E9788A}
+.av.m-bof{--av-body:#EDB4C8;--av-shade:#E19DB5}
+.av svg{transform-origin:50% 90%}
+@media (prefers-reduced-motion:no-preference){
+  .av svg{animation:av-breathe 3.2s ease-in-out infinite}
+  .av.pop svg{animation:av-pop .6s ease-out}
+  .av.m-super svg{animation:av-hop 1.4s ease-in-out infinite}
+}
+@keyframes av-breathe{50%{transform:scale(1.03,.97)}}
+@keyframes av-hop{0%,100%{transform:translateY(0)}40%{transform:translateY(-5px) scale(.98,1.03)}60%{transform:translateY(0) scale(1.04,.96)}}
+@keyframes av-pop{0%{transform:scale(.8)}55%{transform:scale(1.12)}100%{transform:scale(1)}}
