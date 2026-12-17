@@ -465,7 +465,7 @@ function setMode(m) {
   $("qtyStep").hidden = true; $("phResult").hidden = true;
   stopDictation();
   if (aiCtl) { aiCtl.abort(); aiCtl = null; }
-  if (m === "barcode") resetBarcode();
+  if (m === "barcode") { resetBarcode(); startScan(); } else stopScan();
   if (m === "photo") resetPhoto();
   if (m === "voice") resetVoice();
 }
@@ -633,44 +633,111 @@ $("addFood").onclick = function () {
   closeSheet(); renderJournal(); toast(picked.name + " ajouté");
 };
 
-/* Code-barres */
-var currentCode = "";
+/* Code-barres : la caméra reste ouverte, chaque produit vu rejoint la liste, un seul bouton ajoute tout */
+var currentCode = "", basket = [], scanCam = null, scanRun = 0, scanSeen = {}, scanPending = {}, sheetRun = 0, okT;
+function mealNow() { var h = new Date().getHours(); return h < 11 ? "pdj" : h < 15 ? "dej" : h < 18 ? "col" : "din"; }
+function unitGrams(f) { return (f.portions && f.portions[0] && f.portions[0][1]) || f.serving || 100; }
+function basketKcal() { return basket.reduce(function (a, it) { return a + Math.round(it.food.kcal * it.grams / 100) * it.n; }, 0); }
+function basketCount() { return basket.reduce(function (a, it) { return a + it.n; }, 0); }
+function renderBasket() {
+  $("basket").hidden = !basket.length; $("basketAdd").hidden = !basket.length;
+  $("basket").innerHTML = basket.map(function (it, i) {
+    return '<li><span class="bname"><b>' + esc(it.food.name) + '</b><span class="small muted num">' + fmt(it.grams) + " g</span></span>" +
+      '<span class="bstep"><button type="button" data-b="-" data-i="' + i + '" aria-label="Un de moins">−</button><b class="num">' + it.n +
+      '</b><button type="button" data-b="+" data-i="' + i + '" aria-label="Un de plus">+</button></span>' +
+      '<span class="bk num">' + fmt(Math.round(it.food.kcal * it.grams / 100) * it.n) + "</span></li>";
+  }).join("");
+  var n = basketCount();
+  $("basketAdd").textContent = "Ajouter " + n + (n > 1 ? " produits · " : " produit · ") + fmt(basketKcal()) + " kcal";
+}
+function addToBasket(f) {
+  var it = basket.find(function (x) { return x.food.id === f.id; });
+  if (it) it.n++; else basket.unshift({ food: f, n: 1, grams: unitGrams(f) });
+  renderBasket();
+  var ok = $("scanOk"); ok.textContent = "✓ " + f.name; ok.classList.add("show");
+  clearTimeout(okT); okT = setTimeout(function () { ok.classList.remove("show"); }, 1400);
+  if (navigator.vibrate) { try { navigator.vibrate(40); } catch (e) {} }
+}
+$("basket").addEventListener("click", function (e) {
+  var b = e.target.closest("[data-b]"); if (!b) return;
+  var it = basket[+b.dataset.i]; if (!it) return;
+  it.n += b.dataset.b === "+" ? 1 : -1;
+  if (it.n < 1) basket.splice(+b.dataset.i, 1);
+  renderBasket();
+});
+$("basketAdd").onclick = function () {
+  if (!basket.length) return;
+  var meal = $("mealSel").value, list = [], n = basketCount();
+  basket.slice().reverse().forEach(function (it) { for (var i = 0; i < it.n; i++) list.push(entryFrom(it.food, it.grams, meal)); });
+  pushEntries(list); basket = [];
+  closeSheet(); renderJournal(); toast(n > 1 ? n + " produits ajoutés" : list[0].name + " ajouté");
+};
+function scanFallback() { $("scanLive").hidden = true; $("scanMore").open = true; }
+function stopScan() { scanRun++; if (scanCam) { scanCam.stop(); scanCam = null; } }
+async function startScan() {
+  stopScan();
+  var my = scanRun;
+  if (!Barcode.liveAvailable()) { scanFallback(); return; }
+  $("scanLive").hidden = false; $("scanMore").open = false;
+  try {
+    var cam = await Barcode.live($("scanVideo"), onScanCode);
+    if (my !== scanRun) { cam.stop(); return; }
+    scanCam = cam;
+  } catch (e) { if (my === scanRun) scanFallback(); }
+}
+function onScanCode(code) {
+  /* un même produit resté devant la caméra ne compte qu'une fois */
+  var now = Date.now(), seen = scanSeen[code];
+  scanSeen[code] = now;
+  if (seen && now - seen < 2000) return;
+  if (!$("productForm").hidden) return;
+  lookupCode(code);
+}
 function resetBarcode() {
   currentCode = ""; $("bcCode").value = "";
   statusBox($("bcStatus"), "", "");
   $("labelStep").hidden = true; $("productForm").hidden = true;
+  renderBasket();
 }
 async function handleBarcodeFile(file) {
   if (!file) return;
-  $("labelStep").hidden = true; $("productForm").hidden = true;
-  statusBox($("bcStatus"), "busy", "Lecture du code-barres…");
+  statusBox($("bcStatus"), "busy", "Lecture…");
   var code = null;
   try { code = await Barcode.decodeFile(file); } catch (e) { code = null; }
-  if (!code) { statusBox($("bcStatus"), "err", "Code-barres illisible. Rapproche-toi, évite les reflets, ou tape les chiffres sous les barres."); return; }
-  $("bcCode").value = code;
+  if (!code) { statusBox($("bcStatus"), "err", "Code illisible. Rapproche-toi ou tape les chiffres."); return; }
   lookupCode(code);
 }
 $("bcCamera").addEventListener("change", function () { handleBarcodeFile(this.files[0]); this.value = ""; });
 $("bcGallery").addEventListener("change", function () { handleBarcodeFile(this.files[0]); this.value = ""; });
-$("bcLookup").onclick = function () { lookupCode($("bcCode").value.replace(/\s/g, "")); };
+$("bcLookup").onclick = function () { lookupCode($("bcCode").value.replace(/\s/g, "")); $("bcCode").value = ""; };
 $("bcCode").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); $("bcLookup").click(); } });
 async function lookupCode(code) {
-  $("labelStep").hidden = true; $("productForm").hidden = true;
   if (!Barcode.isValid(code)) { statusBox($("bcStatus"), "err", "Un code-barres compte 8 à 14 chiffres."); return; }
-  currentCode = code;
   var mine = state.myFoods.find(function (f) { return f.barcode === code; });
-  if (mine) { statusBox($("bcStatus"), "", ""); pick(mine); toast("Produit retrouvé dans tes aliments"); return; }
-  statusBox($("bcStatus"), "busy", "Recherche du produit " + code + "…");
+  if (mine) { $("labelStep").hidden = true; statusBox($("bcStatus"), "", ""); addToBasket(mine); return; }
+  if (scanPending[code]) return;
+  scanPending[code] = 1;
+  var run = sheetRun;
+  statusBox($("bcStatus"), "busy", "Recherche…");
   var res = await Barcode.lookup(code);
-  if (currentCode !== code) return;
+  delete scanPending[code];
+  if (run !== sheetRun || mode !== "barcode") return;
+  var busy = Object.keys(scanPending).length > 0;
   if (res.status === "found") {
-    statusBox($("bcStatus"), "", "");
-    showProductForm(res.product, "Source : Open Food Facts. Vérifie les valeurs avant d'enregistrer.");
+    /* produit trouvé : gardé dans « Mes aliments » et ajouté à la liste, sans fiche à valider */
+    var p = res.product, one = p.serving || p.unit || null;
+    var f = { id: "m" + newId(), group: "Mes aliments", name: p.name, kcal: p.kcal, p: p.p, c: p.c, f: p.f, barcode: code,
+      serving: one, portions: one ? [[p.serving ? "1 portion" : "1 unité", one]] : [] };
+    state.myFoods = state.myFoods.filter(function (x) { return x.barcode !== code; });
+    state.myFoods.unshift(f); save();
+    $("labelStep").hidden = true;
+    if (!busy) statusBox($("bcStatus"), "", "");
+    addToBasket(f);
     return;
   }
-  statusBox($("bcStatus"), "", res.status === "unknown"
-    ? "Produit " + code + " inconnu de la base Open Food Facts."
-    : "Code " + code + " lu. La base produits n'est pas joignable d'ici, l'étiquette fera l'affaire.");
+  if (!$("productForm").hidden) return;
+  currentCode = code;
+  statusBox($("bcStatus"), "err", res.status === "unknown" ? "Produit inconnu · " + code : "Pas de connexion · " + code);
   $("labelStep").hidden = false;
   AI.available().then(function (ok) { $("lbCamera").closest("label").hidden = !ok; });
 }
@@ -682,21 +749,21 @@ function showProductForm(p, source) {
   $("pfSource").textContent = source;
   $("pfName").focus();
 }
-$("lbManualBtn").onclick = function () { $("labelStep").hidden = true; showProductForm({}, "Recopie les valeurs pour 100 g indiquées sur l'emballage."); };
+$("lbManualBtn").onclick = function () { $("labelStep").hidden = true; statusBox($("bcStatus"), "", ""); showProductForm({}, ""); };
 $("lbManualBtn").onkeydown = function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); this.click(); } };
 $("lbCamera").addEventListener("change", async function () {
   var file = this.files[0]; this.value = "";
   if (!file) return;
   if (aiCtl) aiCtl.abort();
   var ctl = aiCtl = new AbortController();
-  statusBox($("bcStatus"), "busy", "L'IA lit l'étiquette… (10 à 40 secondes)");
+  statusBox($("bcStatus"), "busy", "Lecture de l'étiquette…");
   try {
     var r = await AI.readLabel(file, ctl.signal);
     if (ctl !== aiCtl) return;
     if (!r.readable) { statusBox($("bcStatus"), "err", "Étiquette illisible. Reprends la photo bien à plat, ou saisis les valeurs toi-même."); return; }
     statusBox($("bcStatus"), "", "");
     $("labelStep").hidden = true;
-    showProductForm(r, "Valeurs lues par l'IA sur l'étiquette. Vérifie-les avant d'enregistrer.");
+    showProductForm(r, "Valeurs lues par l'IA, à vérifier.");
   } catch (e) {
     if (ctl !== aiCtl) return;
     var msg = AI.errorText(e);
@@ -714,7 +781,7 @@ $("pfSave").onclick = function () {
   state.myFoods = state.myFoods.filter(function (x) { return !(f.barcode && x.barcode === f.barcode); });
   state.myFoods.unshift(f); save();
   $("productForm").hidden = true;
-  pick(f); toast("Produit enregistré dans tes aliments");
+  addToBasket(f);
 };
 
 /* Photo IA */
@@ -902,21 +969,27 @@ $("addManual").onclick = function () {
 
 function openSheet(meal, startMode) {
   $("mealSel").value = meal; picked = null;
+  sheetRun++; basket = []; scanSeen = {}; scanPending = {};
   $("foodSearch").value = ""; $("offBlock").hidden = true;
   ["mName", "mKcal", "mP", "mC", "mF"].forEach(function (id) { $(id).value = ""; });
   setMode(typeof startMode === "string" ? startMode : "search"); renderFoods();
   if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
 }
 function closeSheet() {
-  stopDictation();
+  stopDictation(); stopScan(); sheetRun++;
   if (aiCtl) { aiCtl.abort(); aiCtl = null; }
   if (dlg.close) dlg.close(); else dlg.removeAttribute("open");
 }
 $("closeSheet").onclick = closeSheet;
 dlg.addEventListener("click", function (e) { if (e.target === dlg) closeSheet(); });
-dlg.addEventListener("close", function () { if (aiCtl) { aiCtl.abort(); aiCtl = null; } });
+dlg.addEventListener("close", function () { stopScan(); if (aiCtl) { aiCtl.abort(); aiCtl = null; } });
+$("scanFab").onclick = function () { openSheet(day === todayKey() ? mealNow() : "jour", "barcode"); };
 
-document.addEventListener("visibilitychange", function () { if (!document.hidden && !$("view-journal").hidden) renderJournal(); });
+document.addEventListener("visibilitychange", function () {
+  if (!document.hidden && !$("view-journal").hidden) renderJournal();
+  /* la caméra s'éteint quand l'appli passe en arrière-plan et reprend au retour */
+  if (document.hidden) stopScan(); else if (dlg.open && mode === "barcode") startScan();
+});
 
 /* Accès pour js/native.js (appli installée sur iPhone ou Android) */
 window.App = {

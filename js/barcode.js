@@ -87,6 +87,78 @@ window.Barcode = (function () {
     return { status: r.status, data: d };
   }
 
+  /* Lecture en continu depuis la caméra : onCode(code) est appelé à chaque code-barres vu.
+     Résultat : {stop()} ; lève une erreur si la caméra n'est pas disponible ou refusée. */
+  function eanOk(code) {
+    if (!/^(\d{8}|\d{12,13})$/.test(code)) return false;
+    var sum = 0, n = code.length;
+    for (var i = 0; i < n - 1; i++) sum += Number(code[n - 2 - i]) * (i % 2 ? 1 : 3);
+    return (10 - sum % 10) % 10 === Number(code[n - 1]);
+  }
+  function liveAvailable() { return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia); }
+  async function live(video, onCode) {
+    if (!liveAvailable()) throw new Error("camera");
+    var stream = await navigator.mediaDevices.getUserMedia({ audio: false,
+      video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } } });
+    var stopped = false, timer = null;
+    function stop() {
+      stopped = true; clearTimeout(timer);
+      stream.getTracks().forEach(function (t) { t.stop(); });
+      video.srcObject = null;
+    }
+    try {
+      video.srcObject = stream;
+      video.setAttribute("playsinline", ""); video.muted = true;
+      await video.play();
+      var detector = null, reader = null, ZX = null;
+      if ("BarcodeDetector" in window) {
+        try {
+          var fm = await window.BarcodeDetector.getSupportedFormats();
+          if (fm.indexOf("ean_13") > -1) detector = new window.BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e"].filter(function (f) { return fm.indexOf(f) > -1; }) });
+        } catch (e) { detector = null; }
+      }
+      if (!detector) {
+        ZX = await loadZXing();
+        var hints = new Map();
+        hints.set(ZX.DecodeHintType.POSSIBLE_FORMATS, [ZX.BarcodeFormat.EAN_13, ZX.BarcodeFormat.EAN_8, ZX.BarcodeFormat.UPC_A]);
+        hints.set(ZX.DecodeHintType.TRY_HARDER, true);
+        reader = new ZX.MultiFormatReader(); reader.setHints(hints);
+      }
+    } catch (e) { stop(); throw e; }
+    var canvas = document.createElement("canvas"), ctx = canvas.getContext("2d", { willReadFrequently: true });
+    var last = "", lastAt = 0;
+    async function tick() {
+      if (stopped) return;
+      var code = null;
+      try {
+        var vw = video.videoWidth, vh = video.videoHeight;
+        if (video.readyState >= 2 && vw && vh) {
+          /* on ne lit que le carré central, là où se trouve le cadre de visée */
+          var side = Math.min(vw, vh), out = Math.min(side, 720);
+          canvas.width = canvas.height = out;
+          ctx.drawImage(video, (vw - side) / 2, (vh - side) / 2, side, side, 0, 0, out, out);
+          if (detector) {
+            var found = await detector.detect(canvas);
+            if (found && found.length) code = found[0].rawValue;
+          } else {
+            try { code = reader.decodeWithState(new ZX.BinaryBitmap(new ZX.HybridBinarizer(new ZX.HTMLCanvasElementLuminanceSource(canvas)))).getText(); }
+            catch (e) { code = null; }
+          }
+        }
+      } catch (e) { code = null; }
+      if (stopped) return;
+      if (code && eanOk(code)) {
+        /* deux lectures identiques de suite : évite les codes mal lus sur une image floue */
+        var now = Date.now();
+        if (detector || (code === last && now - lastAt < 1500)) { last = ""; try { onCode(code); } catch (e) {} }
+        else { last = code; lastAt = now; }
+      }
+      timer = setTimeout(tick, 110);
+    }
+    tick();
+    return { stop: stop };
+  }
+
   function isValid(code) { return /^\d{8,14}$/.test(code); }
 
   /* Résultat : {status:"found", product} | {status:"unknown"} | {status:"offline"} */
@@ -95,7 +167,7 @@ window.Barcode = (function () {
     var t = setTimeout(function () { ctl.abort(); }, 7000);
     try {
       var r = await getJSON("https://world.openfoodfacts.org/api/v2/product/" + encodeURIComponent(code) +
-        ".json?fields=product_name,product_name_fr,brands,nutriments,serving_quantity", ctl.signal);
+        ".json?fields=product_name,product_name_fr,brands,nutriments,serving_quantity,product_quantity,categories_tags", ctl.signal);
       if (r.status === 404) return { status: "unknown" };
       if (r.status < 200 || r.status >= 300) return { status: "offline" };
       var d = r.data;
@@ -112,7 +184,9 @@ window.Barcode = (function () {
           p: Number(n.proteins_100g) || 0,
           c: Number(n.carbohydrates_100g) || 0,
           f: Number(n.fat_100g) || 0,
-          serving: Number(p.serving_quantity) > 0 ? Number(p.serving_quantity) : null
+          serving: Number(p.serving_quantity) > 0 ? Number(p.serving_quantity) : null,
+          /* canette ou bouteille entière, pour une boisson sans portion indiquée */
+          unit: (p.categories_tags || []).indexOf("en:beverages") > -1 && Number(p.product_quantity) > 0 && Number(p.product_quantity) <= 1000 ? Number(p.product_quantity) : null
         }
       };
     } catch (e) {
@@ -161,5 +235,5 @@ window.Barcode = (function () {
     }
   }
 
-  return { decodeFile: decodeFile, lookup: lookup, search: search, isValid: isValid };
+  return { decodeFile: decodeFile, lookup: lookup, search: search, isValid: isValid, live: live, liveAvailable: liveAvailable };
 })();
