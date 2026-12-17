@@ -107,7 +107,7 @@ var fmt = function (n) { return Math.round(n).toLocaleString("fr-FR"); };
 var fmt1 = function (n) { return (Math.round(n * 10) / 10).toLocaleString("fr-FR"); };
 function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
 var toastT;
-function toast(msg) { var t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(function () { t.classList.remove("show"); }, 2000); }
+function toast(msg, ms) { var t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(function () { t.classList.remove("show"); }, ms || 2000); }
 function entries(k) { return state.days[k || day] || []; }
 function dayTotal(k) { return entries(k).reduce(function (a, e) { return a + e.kcal; }, 0); }
 function statusBox(el, kind, text) {
@@ -182,14 +182,14 @@ function renderJournal() {
     var items = list.filter(function (e) { return free ? known.indexOf(e.meal) < 0 : e.meal === m.id; });
     var sum = items.reduce(function (a, e) { return a + e.kcal; }, 0);
     var lis = items.map(function (e) {
-      return '<li class="item"><div style="min-width:0"><div class="name">' + esc(e.name) + '</div><div class="meta num">' +
+      return '<li class="item"><div class="item-main" data-edit="' + e.id + '" role="button" tabindex="0"><div class="name">' + esc(e.name) + '</div><div class="meta num">' +
         (e.grams ? fmt(e.grams) + " g · " : "") + "P " + fmt1(e.p) + " · G " + fmt1(e.c) + " · L " + fmt1(e.f) +
         "</div>" + scorePill(e) + '</div><span class="kcal num">' + fmt(e.kcal) + '</span><button class="icon-btn" data-del="' + e.id + '" aria-label="Supprimer ' + esc(e.name) +
         '"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></li>';
     }).join("");
     var prevCount = free ? 0 : prev.filter(function (e) { return e.meal === m.id; }).length;
-    if (free) return '<div class="card"><div class="meal-head"><h2>' + m.label + '</h2><span class="muted num small">' + fmt(sum) + ' kcal</span></div>' +
-      (items.length ? '<ul class="items">' + lis + "</ul>" : '<div class="empty">Un oubli, un grignotage ? Note-le ici, sans choisir de repas.</div>') +
+    if (free) return '<div class="card" id="dayCard"><div class="meal-head"><h2>' + m.label + '</h2><span class="muted num small">' + fmt(sum) + ' kcal</span></div>' +
+      (items.length ? '<ul class="items">' + lis + "</ul>" : '<div class="empty">Photo et scan arrivent ici.</div>') +
       '<button class="add-btn" data-add="' + m.id + '">+ Ajouter sans repas précis</button></div>';
     var copy = !items.length && prevCount ? '<button class="copy-btn" data-copy="' + m.id + '">Reprendre le ' + m.label.toLowerCase() + " de la veille (" + prevCount + " aliment" + (prevCount > 1 ? "s" : "") + ")</button>" : "";
     return '<div class="card"><div class="meal-head"><h2>' + m.label + '</h2><span class="muted num small">' + fmt(sum) + ' kcal</span></div>' +
@@ -230,7 +230,75 @@ $("meals").addEventListener("click", function (e) {
     save(); toast("Repas gardé. Retrouve-le dans « Ajouter »"); return;
   }
   var add = e.target.closest("[data-add]");
-  if (add) openSheet(add.dataset.add);
+  if (add) { openSheet(add.dataset.add); return; }
+  var ed = e.target.closest("[data-edit]");
+  if (ed) openEdit(ed.dataset.edit);
+});
+$("meals").addEventListener("keydown", function (e) {
+  var ed = e.target.closest("[data-edit]");
+  if (ed && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openEdit(ed.dataset.edit); }
+});
+
+/* Une ligne du journal : la ranger dans un repas d'un appui, ou corriger sa quantité */
+var edDlg = $("editDialog"), edEntry = null;
+function openEdit(id) {
+  edEntry = entries().find(function (x) { return x.id === id; });
+  if (!edEntry) return;
+  var known = MEALS.some(function (m) { return m.id === edEntry.meal; });
+  $("edTitle").textContent = edEntry.name;
+  $("edMeals").innerHTML = MEALS.concat([{ id: DAY_SLOT.id, label: "Journée" }]).map(function (m) {
+    var on = m.id === edEntry.meal || (!known && m.id === DAY_SLOT.id);
+    return '<button type="button" class="chip" data-m="' + m.id + '" aria-pressed="' + on + '">' + m.label + "</button>";
+  }).join("");
+  $("edGrams").value = edEntry.grams || ""; $("edGrams").closest(".field").hidden = !edEntry.grams;
+  $("edKcal").value = edEntry.kcal;
+  if (edDlg.showModal) edDlg.showModal(); else edDlg.setAttribute("open", "");
+}
+function closeEdit() { edEntry = null; if (edDlg.close) edDlg.close(); else edDlg.removeAttribute("open"); }
+$("edClose").onclick = closeEdit;
+edDlg.addEventListener("click", function (e) { if (e.target === edDlg) closeEdit(); });
+$("edMeals").addEventListener("click", function (e) {
+  var b = e.target.closest("[data-m]"); if (!b || !edEntry) return;
+  edEntry.meal = b.dataset.m; save(); closeEdit(); renderJournal(); toast("Rangé");
+});
+$("edGrams").addEventListener("input", function () {
+  /* les calories suivent la quantité */
+  var g = parseFloat(this.value) || 0;
+  if (edEntry && edEntry.grams) $("edKcal").value = Math.round(edEntry.kcal * g / edEntry.grams);
+});
+$("edSave").onclick = function () {
+  if (!edEntry) return;
+  var k = Math.max(0, Math.round(parseFloat($("edKcal").value) || 0)), g = Math.max(0, Math.round(parseFloat($("edGrams").value) || 0));
+  var r = edEntry.kcal ? k / edEntry.kcal : (edEntry.grams && g ? g / edEntry.grams : 1);
+  edEntry.p = +(edEntry.p * r).toFixed(1); edEntry.c = +(edEntry.c * r).toFixed(1); edEntry.f = +(edEntry.f * r).toFixed(1);
+  edEntry.kcal = k; if (edEntry.grams) edEntry.grams = g || edEntry.grams;
+  save(); closeEdit(); renderJournal(); toast("Modifié");
+};
+
+/* Photo du repas en un geste : on prend la photo, l'IA compte, tout s'ajoute « dans la journée » */
+var quickBusy = false;
+AI.available().then(function (ok) { $("photoFab").hidden = !ok; });
+$("quickPhoto").addEventListener("change", async function () {
+  var file = this.files[0]; this.value = "";
+  if (!file || quickBusy) return;
+  var fab = $("photoFab"), k = day;
+  quickBusy = true; fab.classList.add("busy"); this.disabled = true; $("photoFabTxt").textContent = "Analyse…";
+  try {
+    var r = await AI.analyzeDish(file, "");
+    var list = r.items.filter(function (it) { return it.kcal > 0; }).map(function (it) {
+      return { id: newId(), meal: DAY_SLOT.id, name: (it.name || "Aliment").trim(), grams: Math.round(it.grams) || 0, kcal: Math.round(it.kcal),
+        p: +(+it.p || 0).toFixed(1), c: +(+it.c || 0).toFixed(1), f: +(+it.f || 0).toFixed(1), source: "photo" };
+    });
+    if (!list.length) { toast("Aucun aliment reconnu", 4000); return; }
+    state.days[k] = (state.days[k] || []).concat(list); save();
+    if (!$("view-journal").hidden) { renderJournal(); var dc = $("dayCard"); if (dc && k === day) dc.scrollIntoView({ behavior: "smooth", block: "center" }); }
+    toast(list.length + (list.length > 1 ? " aliments · " : " aliment · ") + fmt(list.reduce(function (a, x) { return a + x.kcal; }, 0)) + " kcal", 3500);
+  } catch (e) {
+    var msg = AI.errorText(e);
+    if (msg) toast(msg, 5000);
+  } finally {
+    quickBusy = false; fab.classList.remove("busy"); this.disabled = false; $("photoFabTxt").textContent = "Photo";
+  }
 });
 
 /* Pas et eau */
@@ -635,7 +703,6 @@ $("addFood").onclick = function () {
 
 /* Code-barres : la caméra reste ouverte, chaque produit vu rejoint la liste, un seul bouton ajoute tout */
 var currentCode = "", checking = null, basket = [], scanCam = null, scanRun = 0, scanSeen = {}, scanPending = {}, sheetRun = 0, okT;
-function mealNow() { var h = new Date().getHours(); return h < 11 ? "pdj" : h < 15 ? "dej" : h < 18 ? "col" : "din"; }
 function unitGrams(f) { return (f.portions && f.portions[0] && f.portions[0][1]) || f.serving || 100; }
 function basketKcal() { return basket.reduce(function (a, it) { return a + Math.round(it.food.kcal * it.grams / 100) * it.n; }, 0); }
 function basketCount() { return basket.reduce(function (a, it) { return a + it.n; }, 0); }
@@ -999,7 +1066,7 @@ function closeSheet() {
 $("closeSheet").onclick = closeSheet;
 dlg.addEventListener("click", function (e) { if (e.target === dlg) closeSheet(); });
 dlg.addEventListener("close", function () { stopScan(); if (aiCtl) { aiCtl.abort(); aiCtl = null; } });
-$("scanFab").onclick = function () { openSheet(day === todayKey() ? mealNow() : "jour", "barcode"); };
+$("scanFab").onclick = function () { openSheet(DAY_SLOT.id, "barcode"); };
 
 document.addEventListener("visibilitychange", function () {
   if (!document.hidden && !$("view-journal").hidden) renderJournal();

@@ -298,7 +298,14 @@ textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .bscan{display:flex;align-items:center;justify-content:center;cursor:pointer}
 
 /* ----- Scan en continu : caméra, liste des produits vus, un seul bouton ----- */
-.fab{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(var(--nav-h) + env(safe-area-inset-bottom,0px) + 14px);z-index:5;display:flex;align-items:center;gap:8px;border:0;border-radius:999px;padding:13px 18px;min-height:50px;background:var(--accent);color:var(--accent-fg);font-weight:600;box-shadow:0 6px 18px rgb(0 0 0 / .22)}
+.fabs{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(var(--nav-h) + env(safe-area-inset-bottom,0px) + 14px);z-index:5;display:flex;gap:10px}
+.fab{display:flex;align-items:center;gap:8px;border:0;border-radius:999px;padding:13px 18px;min-height:50px;background:var(--accent);color:var(--accent-fg);font-weight:600;box-shadow:0 6px 18px rgb(0 0 0 / .22);cursor:pointer}
+.fab[hidden]{display:none}
+.fab input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.fab .spin{display:none;border-color:rgb(255 255 255 / .35);border-top-color:#fff}
+.fab.busy .spin{display:block}.fab.busy svg{display:none}.fab.busy{opacity:.9}
+.fab:focus-within{outline:2px solid var(--fg);outline-offset:2px}
+.item-main{min-width:0;cursor:pointer}
 .fab svg{width:22px;height:22px}
 #view-journal{padding-bottom:64px}
 .scan-live{position:relative;border-radius:16px;overflow:hidden;background:#000;height:min(34vh,260px);flex:none}
@@ -324,3 +331,4 @@ textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 #basketAdd{min-height:52px;font-size:1.02rem;flex:none}
 .scan-more{flex:none}
 .scan-more summary{cursor:pointer;color:var(--muted);font-size:.88rem;font-weight:600;padding:4px 0}
+.toast{max-width:92vw;text-align:center;border-radius:18px;bottom:calc(var(--nav-h) + env(safe-area-inset-bottom,0px) + 78px)}
