@@ -268,6 +268,8 @@ var edDlg = $("editDialog"), edEntry = null;
 function openEdit(id) {
   edEntry = entries().find(function (x) { return x.id === id; });
   if (!edEntry) return;
+  /* une recette se rouvre avec ses ingrédients (js/plus.js) */
+  if (edEntry.rec && window.App.editRecipe && window.App.editRecipe(edEntry)) { edEntry = null; return; }
   var known = MEALS.some(function (m) { return m.id === edEntry.meal; });
   $("edTitle").textContent = edEntry.name;
   $("edMeals").innerHTML = MEALS.concat([{ id: DAY_SLOT.id, label: "Journée" }]).map(function (m) {
@@ -1108,7 +1110,7 @@ window.App = {
   getState: function () { return state; },
   save: save, keyOf: keyOf, toast: toast, stepsOf: stepsOf, leaveExampleKeepToday: leaveExampleKeepToday,
   refresh: function () { if (!$("view-journal").hidden) renderJournal(); },
-  afterJournal: null,
+  afterJournal: null, editRecipe: null,
   /* pour js/plus.js (recettes, coach, activités, habitudes) */
   hooks: hooks, MEALS: MEALS, DAY_SLOT: DAY_SLOT, FOODS: FOODS, $: $, fmt: fmt, fmt1: fmt1, esc: esc, newId: newId, shift: shift, parseKey: parseKey, todayKey: todayKey,
   day: function () { return day; }, entries: entries, dayTotal: dayTotal, savedCalc: savedCalc, dayTarget: dayTarget,
