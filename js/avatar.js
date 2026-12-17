@@ -143,7 +143,9 @@
     if (seen && seen.key === key && key === A.todayKey()) {
       var added = A.entries().filter(function (e) { return seen.ids.indexOf(e.id) < 0; });
       if (added.length) {
-        var top = added.reduce(function (a, e) { return e.kcal > a.kcal ? e : a; }), fr = moodOfEntry(top);
+        /* parmi les ajouts : d'abord ce qui est trop gras ou sucré, sinon le protéiné, sinon le plus calorique */
+        var rank = function (e) { var s = scoreOf(e); return (s && (s.tone === "warn" || s.tone === "bad") ? 2e6 : s && s.key === "prot" ? 1e6 : 0) + (e.kcal || 0); };
+        var top = added.reduce(function (a, e) { return rank(e) > rank(a) ? e : a; }), fr = moodOfEntry(top);
         if (fr) {
           flash = fr; clearTimeout(flashT);
           flashT = setTimeout(function () { flash = null; if (!$("view-journal").hidden) show(moodOfDay()); }, 3500);
