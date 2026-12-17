@@ -142,9 +142,12 @@
     var rest = remaining(), fit = $("recFit").checked && rest !== null;
     $("recFit").disabled = rest === null;
     $("recIntro").textContent = rest === null ? "Des idées simples, avec les calories d'une portion."
-      : rest > 0 ? "Il te reste " + fmt(rest) + " kcal aujourd'hui. Les calories sont données pour une portion."
+      : rest > 0 ? "Il te reste " + fmt(rest) + " kcal aujourd'hui. Portions réglées sur ton objectif."
       : "Ton objectif du jour est atteint. Voici des idées pour les prochains repas.";
-    var list = RECIPES.filter(function (r) {
+    var list = RECIPES.map(function (r) {
+      var m = r.meals.indexOf(recFilter) > -1 ? recFilter : defMeal(r), t = recTotals(r, startG(r, m));
+      return Object.assign({}, r, { kcal: Math.round(t.kcal), p: t.p, c: t.c, f: t.f });
+    }).filter(function (r) {
       if (recFilter === "veg" && !r.veg) return false;
       if (recFilter === "fav" && !isFavRec(r.id)) return false;
       if (recFilter === "prot" && r.p < 25) return false;
@@ -164,36 +167,105 @@
   });
   $("recFit").addEventListener("change", renderRecipes);
 
-  var currentRec = null;
+  var currentRec = null, recG = [], recMode = "base", recEntry = null;
   function mealNow() { var h = new Date().getHours(); return h < 11 ? "pdj" : h < 15 ? "dej" : h < 18 ? "col" : "din"; }
-  function openRecipe(r) {
-    currentRec = r;
+  function defMeal(r) { return r.meals.indexOf(mealNow()) > -1 ? mealNow() : r.meals[0]; }
+  function same(a, b) { return !!a && !!b && a.length === b.length && a.every(function (v, k) { return v === b[k]; }); }
+  /* Grammes d'une portion, ingrédient par ingrédient. Trois versions :
+     d'origine (la recette), à l'objectif (part du repas dans l'objectif du jour), ou réglée à la main. */
+  var MEAL_SHARE = { pdj: 0.25, dej: 0.35, col: 0.1, din: 0.3 };
+  function baseG(r) { var n = r.servings || 1; return r.ing.map(function (i) { return Math.round(i[1] / n); }); }
+  function goalG(r, meal) {
+    var c = A.savedCalc(), sh = MEAL_SHARE[meal];
+    if (!c.ok || !sh || !r.kcal) return null;
+    var k = Math.max(0.5, Math.min(2, A.dayTarget(c, A.day()) * sh / r.kcal));
+    return baseG(r).map(function (g) { var v = g * k; return v < 20 ? Math.max(1, Math.round(v)) : Math.round(v / 5) * 5; });
+  }
+  function startG(r, meal) {
+    var a = (st().recAdj || {})[r.id], b = baseG(r);
+    if (a === "base") return b;
+    if (Array.isArray(a) && a.length === b.length) return a.map(function (v, k) { return isFinite(v) && v >= 0 ? +v : b[k]; });
+    return goalG(r, meal) || b;
+  }
+  function recTotals(r, g) {
+    var t = { kcal: 0, p: 0, c: 0, f: 0, g: 0 };
+    r.ing.forEach(function (i, k) {
+      var f = byName[i[0]]; if (!f) return;
+      var q = g[k] / 100;
+      t.kcal += f.kcal * q; t.p += f.p * q; t.c += f.c * q; t.f += f.f * q; t.g += g[k];
+    });
+    return t;
+  }
+  function setG(g) { recG = g.slice(); recG.forEach(function (v, k) { $("recG" + k).value = v; }); }
+  function paintRec() {
+    var r = currentRec, t = recTotals(r, recG), goal = goalG(r, $("recMeal").value);
+    $("recK").textContent = fmt(t.kcal); $("recP").textContent = fmt(t.p) + " g";
+    $("recC").textContent = fmt(t.c) + " g"; $("recF").textContent = fmt(t.f) + " g";
+    recMode = same(recG, goal) ? "goal" : same(recG, baseG(r)) ? "base" : "mine";
+    $("recGoal").hidden = !goal;
+    $("recGoal").setAttribute("aria-pressed", recMode === "goal");
+    $("recBase").setAttribute("aria-pressed", recMode === "base");
+  }
+  /* entry : une ligne du journal à corriger (sinon, nouvelle recette à ajouter) */
+  function openRecipe(r, entry) {
+    currentRec = r; recEntry = entry || null;
+    var known = entry && A.MEALS.some(function (m) { return m.id === entry.meal; });
+    var def = known ? entry.meal : defMeal(r);
+    recG = entry ? entry.recG.slice() : startG(r, def);
     $("recTitle").textContent = r.name;
-    var def = r.meals.indexOf(mealNow()) > -1 ? mealNow() : r.meals[0];
     $("recBody").innerHTML =
-      '<p class="small muted" style="margin:0">' + r.time + " min · " + (r.servings > 1 ? "recette pour " + r.servings + " portions" : "recette pour 1 portion") + (r.veg ? " · végétarien" : "") + "</p>" +
       '<div class="rec-macros">' +
-        '<div class="stat"><span>Calories</span><b class="num">' + fmt(r.kcal) + "</b></div>" +
-        '<div class="stat"><span>Protéines</span><b class="num">' + fmt(r.p) + " g</b></div>" +
-        '<div class="stat"><span>Glucides</span><b class="num">' + fmt(r.c) + " g</b></div>" +
-        '<div class="stat"><span>Lipides</span><b class="num">' + fmt(r.f) + " g</b></div></div>" +
-      '<p class="hint" style="margin:0">Valeurs pour une portion, calculées à partir de la base d\'aliments.</p>' +
-      '<div><div class="hab-title">Ingrédients' + (r.servings > 1 ? " (pour " + r.servings + ")" : "") + '</div><ul class="rec-ing">' +
-        r.ing.map(function (i) { return "<li><span>" + esc(i[0]) + '</span><span class="num muted">' + fmt(i[1]) + " g</span></li>"; }).join("") +
+        '<div class="stat"><span>Calories</span><b class="num" id="recK"></b></div>' +
+        '<div class="stat"><span>Protéines</span><b class="num" id="recP"></b></div>' +
+        '<div class="stat"><span>Glucides</span><b class="num" id="recC"></b></div>' +
+        '<div class="stat"><span>Lipides</span><b class="num" id="recF"></b></div></div>' +
+      '<div><div class="rec-ing-head"><div class="hab-title">Pour 1 portion</div><span class="rec-modes">' +
+        '<button class="chip" id="recGoal" type="button" hidden>Mon objectif</button><button class="chip" id="recBase" type="button">Origine</button></span></div><ul class="rec-ing">' +
+        r.ing.map(function (i, k) {
+          return '<li><label for="recG' + k + '">' + esc(i[0]) + '</label><span class="rec-g"><button type="button" data-step="-1" data-k="' + k + '" aria-label="Moins de ' + esc(i[0]) + '">−</button>' +
+            '<input id="recG' + k + '" data-k="' + k + '" type="number" inputmode="decimal" min="0" max="2000" step="5" value="' + recG[k] + '"><span class="muted">g</span>' +
+            '<button type="button" data-step="1" data-k="' + k + '" aria-label="Plus de ' + esc(i[0]) + '">+</button></span></li>';
+        }).join("") +
         (r.extras ? '<li><span class="muted">Et aussi : ' + esc(r.extras) + "</span><span></span></li>" : "") + "</ul></div>" +
-      '<div><div class="hab-title">Préparation</div><ol class="rec-list">' + r.steps.map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("") + "</ol></div>" +
       '<div class="grid2"><div class="field"><label for="recMeal">Repas</label><select id="recMeal">' +
         A.MEALS.map(function (m) { return '<option value="' + m.id + '"' + (m.id === def ? " selected" : "") + ">" + m.label + "</option>"; }).join("") + "</select></div>" +
-        '<div class="field"><label for="recQty">Portions</label><input id="recQty" type="number" inputmode="decimal" min="0.25" max="10" step="0.25" value="1"></div></div>' +
-      '<button class="btn" id="recAdd" type="button">Ajouter au journal du jour</button>' +
-      '<button class="btn ghost" id="recFav" type="button">' + (isFavRec(r.id) ? "★ Retirer des favoris" : "☆ Mettre en favori") + "</button>";
+        '<div class="field"><label for="recQty">Portions</label><input id="recQty" type="number" inputmode="decimal" min="0.25" max="10" step="0.25" value="' + (entry ? entry.q || 1 : 1) + '"></div></div>' +
+      '<button class="btn" id="recAdd" type="button">' + (entry ? "Enregistrer" : "Ajouter au journal du jour") + "</button>" +
+      (entry ? "" : '<button class="btn ghost" id="recFav" type="button">' + (isFavRec(r.id) ? "★ Retirer des favoris" : "☆ Mettre en favori") + "</button>") +
+      '<details class="rec-prep"><summary>Préparation · ' + r.time + " min</summary><ol class=\"rec-list\">" + r.steps.map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("") + "</ol></details>";
+    paintRec();
     openDlg($("recDialog"));
   }
+  /* Le réglage est gardé pour la prochaine fois (sauf quand on corrige une ligne du journal). */
+  function keepAdj() {
+    paintRec();
+    if (recEntry) return;
+    var r = currentRec, s = st(), hasGoal = !!goalG(r, $("recMeal").value);
+    if (recMode === "goal" || (recMode === "base" && !hasGoal)) delete s.recAdj[r.id];
+    else s.recAdj[r.id] = recMode === "base" ? "base" : recG.slice();
+    A.save();
+  }
+  $("recBody").addEventListener("input", function (e) {
+    var i = e.target.closest("input[data-k]"); if (!i || !currentRec) return;
+    var v = parseFloat(String(i.value).replace(",", "."));
+    recG[+i.dataset.k] = isFinite(v) ? Math.max(0, Math.min(2000, Math.round(v))) : 0;
+    keepAdj();
+  });
+  $("recBody").addEventListener("change", function (e) {
+    /* changer de repas : la version « Mon objectif » suit la part de ce repas */
+    if (e.target.id !== "recMeal" || !currentRec || recMode !== "goal") { if (e.target.id === "recMeal" && currentRec) paintRec(); return; }
+    setG(goalG(currentRec, e.target.value) || baseG(currentRec)); paintRec();
+  });
   $("recList").addEventListener("click", function (e) {
     var b = e.target.closest("[data-rec]"); if (!b) return;
     var r = RECIPES.find(function (x) { return x.id === b.dataset.rec; });
     if (r) openRecipe(r);
   });
+  A.editRecipe = function (entry) {
+    var r = RECIPES.find(function (x) { return x.id === entry.rec; });
+    if (!r || !Array.isArray(entry.recG) || entry.recG.length !== r.ing.length) return false;
+    openRecipe(r, entry); return true;
+  };
   $("recClose").onclick = function () { closeDlg($("recDialog")); };
   $("recDialog").addEventListener("click", function (e) { if (e.target === this) closeDlg(this); });
   $("recBody").addEventListener("click", function (e) {
@@ -204,11 +276,27 @@
       A.save(); $("recFav").textContent = isFavRec(r.id) ? "★ Retirer des favoris" : "☆ Mettre en favori";
       renderRecipes(); return;
     }
+    var sb = e.target.closest("[data-step]");
+    if (sb) {
+      var k = +sb.dataset.k, up = +sb.dataset.step > 0, v = recG[k];
+      var stp = v < 20 || (v === 20 && !up) ? 1 : v < 100 || (v === 100 && !up) ? 5 : 10;
+      recG[k] = Math.max(0, Math.min(2000, v + (up ? stp : -stp)));
+      $("recG" + k).value = recG[k]; keepAdj(); return;
+    }
+    if (e.target.closest("#recGoal")) { setG(goalG(r, $("recMeal").value) || baseG(r)); keepAdj(); return; }
+    if (e.target.closest("#recBase")) { setG(baseG(r)); keepAdj(); return; }
     if (e.target.closest("#recAdd")) {
+      paintRec();
+      var t = recTotals(r, recG);
       var q = Math.max(0.25, Math.min(10, parseFloat(String($("recQty").value).replace(",", ".")) || 1));
+      var line = { meal: $("recMeal").value, name: r.name + (recMode === "mine" ? " (à ma façon)" : "") + (q !== 1 ? " (" + fmt1(q) + " portions)" : ""), grams: Math.round(t.g * q),
+        kcal: Math.round(t.kcal * q), p: +(t.p * q).toFixed(1), c: +(t.c * q).toFixed(1), f: +(t.f * q).toFixed(1), source: "recette", rec: r.id, recG: recG.slice(), q: q };
+      if (recEntry) {
+        Object.assign(recEntry, line); A.save();
+        closeDlg($("recDialog")); A.toast("Modifié"); A.renderJournal(); return;
+      }
       // La recette s'ajoute à la date affichée dans le journal
-      A.pushEntries([{ id: A.newId(), meal: $("recMeal").value, name: r.name + (q !== 1 ? " (" + fmt1(q) + " portions)" : ""), grams: Math.round(r.grams * q),
-        kcal: Math.round(r.kcal * q), p: +(r.p * q).toFixed(1), c: +(r.c * q).toFixed(1), f: +(r.f * q).toFixed(1), source: "recette" }]);
+      line.id = A.newId(); A.pushEntries([line]);
       closeDlg($("recDialog")); A.toast("Recette ajoutée au journal"); renderRecipes();
     }
   });
