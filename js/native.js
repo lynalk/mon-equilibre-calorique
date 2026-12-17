@@ -49,12 +49,12 @@
     exerciseClass: ["Cours collectif", 6], bootCamp: ["Bootcamp", 7], calisthenics: ["Renforcement", 4], golf: ["Golf", 4.3]
   };
 
-  /* Bouton « Relier » et petite mention sous les pas */
+  /* Le bouton « Relier » ne sert que de secours, quand la demande automatique a été refusée ou a échoué. */
   function decorate() {
     var btn = $("stepsHealth");
     if (btn) {
       btn.textContent = linked() ? "Relier mon sport" : "Relier " + SOURCE;
-      btn.hidden = linked() && linkedMove();
+      btn.hidden = (linked() && linkedMove()) || !prof().healthAsked;
     }
     var lbl = $("stepsKcal");
     if (lbl && linked() && !App.stepsOf()) lbl.textContent = "En attente des pas";
@@ -141,11 +141,15 @@
     syncing = false;
   }
 
-  async function link() {
+  /* auto = demande faite seule au premier lancement : pas de message si ça ne marche pas, le bouton de secours apparaît. */
+  var linking = false;
+  async function link(auto) {
+    if (linking) return;
+    linking = true;
     try {
       var av = await Health.isAvailable();
       if (!av || !av.available) {
-        App.toast(platform === "android"
+        if (!auto) App.toast(platform === "android"
           ? "Installe « Health Connect » depuis le Play Store, puis réessaie"
           : "Apple Santé n'est pas disponible sur cet appareil");
         return;
@@ -153,16 +157,20 @@
       await Health.requestAuthorization({ read: ["steps", "calories", "workouts"], write: [] });
       var p = App.getState().profile;
       p.healthSteps = true; p.healthMove = true;
-      App.save();
-      App.toast("Pas et sport reliés");
-      await sync(false);
+      if (!auto) App.toast("Pas et sport reliés");
+      await sync(auto);
     } catch (e) {
-      App.toast("Autorisation refusée. Tu peux l'activer dans les réglages de " + SOURCE + ".");
+      if (!auto) App.toast("Autorisation refusée. Tu peux l'activer dans les réglages de " + SOURCE + ".");
+    } finally {
+      linking = false;
+      App.getState().profile.healthAsked = true;
+      App.save();
+      decorate();
     }
   }
 
   document.addEventListener("click", function (e) {
-    if (e.target.closest && e.target.closest("#stepsHealth")) link();
+    if (e.target.closest && e.target.closest("#stepsHealth")) link(false);
   });
   document.addEventListener("visibilitychange", function () {
     if (document.visibilityState === "visible") sync(true);
@@ -170,5 +178,7 @@
 
   App.refresh();
   decorate();
-  sync(true);
+  /* Dès le premier lancement (ou après une mise à jour qui ajoute le sport) : la demande d'accès part seule, une fois. */
+  if (!linkedMove() && !prof().healthAsked) link(true);
+  else sync(true);
 })();
