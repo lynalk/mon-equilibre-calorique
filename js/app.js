@@ -29,7 +29,7 @@ function entryFrom(f, g, meal) {
 function freshState() {
   return { profileSaved: false,
     profile: { sex: "f", age: "", height: "", weight: "", bodyfat: "", activity: "1.375", goal: "0", stepGoal: 8000, addSteps: false },
-    days: {}, myFoods: [], weights: {}, steps: {}, water: {}, favs: [], meals: [], acts: {}, favRecipes: [], bilans: [], moves: {} };
+    days: {}, myFoods: [], weights: {}, steps: {}, water: {}, favs: [], meals: [], acts: {}, favRecipes: [], bilans: [], moves: {}, recAdj: {} };
 }
 function load() {
   try {
@@ -38,7 +38,7 @@ function load() {
       var s = JSON.parse(raw);
       if (s && s.profile && s.days) {
         s.myFoods = s.myFoods || []; s.weights = s.weights || {}; s.steps = s.steps || {}; s.water = s.water || {};
-        s.favs = s.favs || []; s.meals = s.meals || []; s.acts = s.acts || {}; s.favRecipes = s.favRecipes || []; s.bilans = s.bilans || []; s.moves = s.moves || {};
+        s.favs = s.favs || []; s.meals = s.meals || []; s.acts = s.acts || {}; s.favRecipes = s.favRecipes || []; s.bilans = s.bilans || []; s.moves = s.moves || {}; s.recAdj = s.recAdj || {};
         if (!s.profile.stepGoal) s.profile.stepGoal = 8000;
         if (s.example) return freshState(); // anciennes données d'exemple : on repart de zéro
         if (s.profileSaved === undefined) s.profileSaved = calc(s.profile).ok;

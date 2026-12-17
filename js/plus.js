@@ -153,6 +153,7 @@
       return true;
     });
     $("recList").innerHTML = list.length ? list.map(function (r) {
+      if ((st().recAdj || {})[r.id]) { var t = recTotals(r, savedG(r)); r = Object.assign({}, r, { kcal: Math.round(t.kcal), p: t.p, c: t.c, f: t.f }); }
       return '<button type="button" class="recipe" data-rec="' + r.id + '">' + (isFavRec(r.id) ? '<span class="rfav" aria-label="Favori">★</span>' : "") +
         '<span class="rname">' + esc(r.name) + '</span><span class="rmeta num"><span class="rk">' + fmt(r.kcal) + " kcal</span> · " + r.time + " min" + (r.veg ? " · végétarien" : "") +
         '</span><span class="rmeta num">P ' + fmt(r.p) + " g · G " + fmt(r.c) + " g · L " + fmt(r.f) + " g</span></button>";
@@ -164,22 +165,47 @@
   });
   $("recFit").addEventListener("change", renderRecipes);
 
-  var currentRec = null;
+  var currentRec = null, recG = [];
   function mealNow() { var h = new Date().getHours(); return h < 11 ? "pdj" : h < 15 ? "dej" : h < 18 ? "col" : "din"; }
+  /* Grammes d'une portion, ingrédient par ingrédient : ceux de la recette, ou ceux que la personne a réglés. */
+  function baseG(r) { var n = r.servings || 1; return r.ing.map(function (i) { return Math.round(i[1] / n); }); }
+  function savedG(r) {
+    var a = (st().recAdj || {})[r.id], b = baseG(r);
+    return Array.isArray(a) && a.length === b.length ? a.map(function (v, k) { return isFinite(v) && v >= 0 ? +v : b[k]; }) : b;
+  }
+  function isAdj(r) { var b = baseG(r); return recG.some(function (g, k) { return g !== b[k]; }); }
+  function recTotals(r, g) {
+    var t = { kcal: 0, p: 0, c: 0, f: 0, g: 0 };
+    r.ing.forEach(function (i, k) {
+      var f = byName[i[0]]; if (!f) return;
+      var q = g[k] / 100;
+      t.kcal += f.kcal * q; t.p += f.p * q; t.c += f.c * q; t.f += f.f * q; t.g += g[k];
+    });
+    return t;
+  }
+  function paintRec() {
+    var r = currentRec, t = recTotals(r, recG);
+    $("recK").textContent = fmt(t.kcal); $("recP").textContent = fmt(t.p) + " g";
+    $("recC").textContent = fmt(t.c) + " g"; $("recF").textContent = fmt(t.f) + " g";
+    $("recReset").hidden = !isAdj(r);
+  }
   function openRecipe(r) {
-    currentRec = r;
+    currentRec = r; recG = savedG(r);
     $("recTitle").textContent = r.name;
     var def = r.meals.indexOf(mealNow()) > -1 ? mealNow() : r.meals[0];
     $("recBody").innerHTML =
-      '<p class="small muted" style="margin:0">' + r.time + " min · " + (r.servings > 1 ? "recette pour " + r.servings + " portions" : "recette pour 1 portion") + (r.veg ? " · végétarien" : "") + "</p>" +
+      '<p class="small muted" style="margin:0">' + r.time + " min" + (r.veg ? " · végétarien" : "") + "</p>" +
       '<div class="rec-macros">' +
-        '<div class="stat"><span>Calories</span><b class="num">' + fmt(r.kcal) + "</b></div>" +
-        '<div class="stat"><span>Protéines</span><b class="num">' + fmt(r.p) + " g</b></div>" +
-        '<div class="stat"><span>Glucides</span><b class="num">' + fmt(r.c) + " g</b></div>" +
-        '<div class="stat"><span>Lipides</span><b class="num">' + fmt(r.f) + " g</b></div></div>" +
-      '<p class="hint" style="margin:0">Valeurs pour une portion, calculées à partir de la base d\'aliments.</p>' +
-      '<div><div class="hab-title">Ingrédients' + (r.servings > 1 ? " (pour " + r.servings + ")" : "") + '</div><ul class="rec-ing">' +
-        r.ing.map(function (i) { return "<li><span>" + esc(i[0]) + '</span><span class="num muted">' + fmt(i[1]) + " g</span></li>"; }).join("") +
+        '<div class="stat"><span>Calories</span><b class="num" id="recK"></b></div>' +
+        '<div class="stat"><span>Protéines</span><b class="num" id="recP"></b></div>' +
+        '<div class="stat"><span>Glucides</span><b class="num" id="recC"></b></div>' +
+        '<div class="stat"><span>Lipides</span><b class="num" id="recF"></b></div></div>' +
+      '<div><div class="rec-ing-head"><div class="hab-title">Pour 1 portion</div><button class="mini" id="recReset" type="button" hidden>Remettre</button></div><ul class="rec-ing">' +
+        r.ing.map(function (i, k) {
+          return '<li><label for="recG' + k + '">' + esc(i[0]) + '</label><span class="rec-g"><button type="button" data-step="-1" data-k="' + k + '" aria-label="Moins de ' + esc(i[0]) + '">−</button>' +
+            '<input id="recG' + k + '" data-k="' + k + '" type="number" inputmode="decimal" min="0" max="2000" step="5" value="' + recG[k] + '"><span class="muted">g</span>' +
+            '<button type="button" data-step="1" data-k="' + k + '" aria-label="Plus de ' + esc(i[0]) + '">+</button></span></li>';
+        }).join("") +
         (r.extras ? '<li><span class="muted">Et aussi : ' + esc(r.extras) + "</span><span></span></li>" : "") + "</ul></div>" +
       '<div><div class="hab-title">Préparation</div><ol class="rec-list">' + r.steps.map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("") + "</ol></div>" +
       '<div class="grid2"><div class="field"><label for="recMeal">Repas</label><select id="recMeal">' +
@@ -187,8 +213,20 @@
         '<div class="field"><label for="recQty">Portions</label><input id="recQty" type="number" inputmode="decimal" min="0.25" max="10" step="0.25" value="1"></div></div>' +
       '<button class="btn" id="recAdd" type="button">Ajouter au journal du jour</button>' +
       '<button class="btn ghost" id="recFav" type="button">' + (isFavRec(r.id) ? "★ Retirer des favoris" : "☆ Mettre en favori") + "</button>";
+    paintRec();
     openDlg($("recDialog"));
   }
+  function keepAdj() {
+    var r = currentRec, s = st();
+    if (isAdj(r)) s.recAdj[r.id] = recG.slice(); else delete s.recAdj[r.id];
+    A.save(); paintRec();
+  }
+  $("recBody").addEventListener("input", function (e) {
+    var i = e.target.closest("input[data-k]"); if (!i || !currentRec) return;
+    var v = parseFloat(String(i.value).replace(",", "."));
+    recG[+i.dataset.k] = isFinite(v) ? Math.max(0, Math.min(2000, Math.round(v))) : 0;
+    keepAdj();
+  });
   $("recList").addEventListener("click", function (e) {
     var b = e.target.closest("[data-rec]"); if (!b) return;
     var r = RECIPES.find(function (x) { return x.id === b.dataset.rec; });
@@ -204,11 +242,22 @@
       A.save(); $("recFav").textContent = isFavRec(r.id) ? "★ Retirer des favoris" : "☆ Mettre en favori";
       renderRecipes(); return;
     }
+    var sb = e.target.closest("[data-step]");
+    if (sb) {
+      var k = +sb.dataset.k, stp = recG[k] < 20 || (recG[k] === 20 && sb.dataset.step < 0) ? 1 : recG[k] < 100 || (recG[k] === 100 && sb.dataset.step < 0) ? 5 : 10;
+      recG[k] = Math.max(0, Math.min(2000, recG[k] + stp * sb.dataset.step));
+      $("recG" + k).value = recG[k]; keepAdj(); return;
+    }
+    if (e.target.closest("#recReset")) {
+      recG = baseG(r); recG.forEach(function (g, k) { $("recG" + k).value = g; });
+      keepAdj(); return;
+    }
     if (e.target.closest("#recAdd")) {
+      var t = recTotals(r, recG), adj = isAdj(r);
       var q = Math.max(0.25, Math.min(10, parseFloat(String($("recQty").value).replace(",", ".")) || 1));
       // La recette s'ajoute à la date affichée dans le journal
-      A.pushEntries([{ id: A.newId(), meal: $("recMeal").value, name: r.name + (q !== 1 ? " (" + fmt1(q) + " portions)" : ""), grams: Math.round(r.grams * q),
-        kcal: Math.round(r.kcal * q), p: +(r.p * q).toFixed(1), c: +(r.c * q).toFixed(1), f: +(r.f * q).toFixed(1), source: "recette" }]);
+      A.pushEntries([{ id: A.newId(), meal: $("recMeal").value, name: r.name + (adj ? " (à ma façon)" : "") + (q !== 1 ? " (" + fmt1(q) + " portions)" : ""), grams: Math.round(t.g * q),
+        kcal: Math.round(t.kcal * q), p: +(t.p * q).toFixed(1), c: +(t.c * q).toFixed(1), f: +(t.f * q).toFixed(1), source: "recette" }]);
       closeDlg($("recDialog")); A.toast("Recette ajoutée au journal"); renderRecipes();
     }
   });
