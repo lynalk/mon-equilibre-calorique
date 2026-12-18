@@ -368,3 +368,9 @@ textarea:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 :root[data-sexe="h"] .av.m-triste{--av-body:#B9C4D6;--av-shade:#A3B0C6;--av-cheek:#93A3BE}
 :root[data-sexe="h"] .av.m-ballonne{--av-body:#B5C0EE;--av-shade:#9AA6E0;--av-cheek:#8792D6}
 :root[data-sexe="h"] .av.m-bof{--av-body:#B4CBEA;--av-shade:#9DB8DE}
+
+/* Quantité d'une ligne du journal : − 2 + */
+.qty{display:flex;align-items:center;justify-content:center;gap:18px;margin:14px 0 4px}
+.qty button{width:48px;height:48px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--fg);font-size:1.5rem;line-height:1}
+.qty button:disabled{opacity:.35}
+.qty b{min-width:64px;text-align:center;font-size:2rem;font-weight:600}
