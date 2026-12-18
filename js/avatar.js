@@ -135,6 +135,7 @@
     }
   }
   function render() {
+    paint();
     var st = A.getState(), card = $("helloCard");
     card.hidden = !st.profileSaved;
     if (!st.profileSaved) return;
@@ -164,6 +165,17 @@
   window.addEventListener("hashchange", fill);
   fill();
 
-  window.Avatar = { moodOfDay: moodOfDay, svg: svg, MOODS: MOODS };
+  /* Couleurs selon le profil : rose pour une femme, bleu pour un homme */
+  function paint() {
+    var h = A.getState().profile.sex === "h", root = document.documentElement;
+    if (h) root.setAttribute("data-sexe", "h"); else root.removeAttribute("data-sexe");
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", h ? "#F1F5FB" : "#FBF2F5");
+  }
+  document.querySelectorAll("#sexSeg button").forEach(function (b) { b.addEventListener("click", paint); });
+  window.addEventListener("hashchange", paint);
+  paint();
+
+  window.Avatar = { paint: paint, moodOfDay: moodOfDay, svg: svg, MOODS: MOODS };
   A.refresh();
 })();
