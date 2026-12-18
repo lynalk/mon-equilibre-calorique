@@ -207,7 +207,7 @@ function renderJournal() {
     var sum = items.reduce(function (a, e) { return a + e.kcal; }, 0);
     var lis = items.map(function (e) {
       return '<li class="item"><div class="item-main" data-edit="' + e.id + '" role="button" tabindex="0"><div class="name">' + esc(e.name) + '</div><div class="meta num">' +
-        (e.grams ? fmt(e.grams) + " g · " : "") + "P " + fmt1(e.p) + " · G " + fmt1(e.c) + " · L " + fmt1(e.f) +
+        (e.n ? "× " + nTxt(e.n) + " · " : "") + (e.grams ? fmt(e.grams) + " g · " : "") + "P " + fmt1(e.p) + " · G " + fmt1(e.c) + " · L " + fmt1(e.f) +
         "</div>" + scorePill(e) + '</div><span class="kcal num">' + fmt(e.kcal) + '</span><button class="icon-btn" data-del="' + e.id + '" aria-label="Supprimer ' + esc(e.name) +
         '"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></li>';
     }).join("");
@@ -276,6 +276,7 @@ function openEdit(id) {
   }).join("");
   $("edGrams").value = edEntry.grams || ""; $("edGrams").closest(".field").hidden = !edEntry.grams;
   $("edKcal").value = edEntry.kcal;
+  edN = edEntry.n > 0 ? edEntry.n : 1; edU = null; showEdN();
   if (edDlg.showModal) edDlg.showModal(); else edDlg.setAttribute("open", "");
 }
 function closeEdit() { edEntry = null; if (edDlg.close) edDlg.close(); else edDlg.removeAttribute("open"); }
@@ -290,12 +291,30 @@ $("edGrams").addEventListener("input", function () {
   var g = parseFloat(this.value) || 0;
   if (edEntry && edEntry.grams) $("edKcal").value = Math.round(edEntry.kcal * g / edEntry.grams);
 });
+/* Quantité : − / + compte les unités (2 madeleines), les grammes et les calories suivent */
+var edN = 1, edU = null;
+function nTxt(n) { return n === 0.5 ? "½" : String(n).replace(".", ","); }
+function showEdN() { $("edN").textContent = "× " + nTxt(edN); $("edMinus").disabled = edN <= 0.5; }
+function stepEdN(d) {
+  if (!edEntry) return;
+  var n = d > 0 ? (edN < 1 ? 1 : edN + 1) : (edN <= 1 ? 0.5 : edN - 1);
+  if (n > 99 || n === edN) return;
+  /* on repart de la valeur d'une unité, sauf si les champs ont été retouchés à la main */
+  var g = parseFloat($("edGrams").value) || 0, k = parseFloat($("edKcal").value) || 0;
+  if (!edU || Math.round(edU.g * edN) !== g || Math.round(edU.k * edN) !== k) edU = { g: g / edN, k: k / edN };
+  if (!$("edGrams").closest(".field").hidden) $("edGrams").value = Math.round(edU.g * n);
+  $("edKcal").value = Math.round(edU.k * n);
+  edN = n; showEdN();
+}
+$("edMinus").onclick = function () { stepEdN(-1); };
+$("edPlus").onclick = function () { stepEdN(1); };
 $("edSave").onclick = function () {
   if (!edEntry) return;
   var k = Math.max(0, Math.round(parseFloat($("edKcal").value) || 0)), g = Math.max(0, Math.round(parseFloat($("edGrams").value) || 0));
   var r = edEntry.kcal ? k / edEntry.kcal : (edEntry.grams && g ? g / edEntry.grams : 1);
   edEntry.p = +(edEntry.p * r).toFixed(1); edEntry.c = +(edEntry.c * r).toFixed(1); edEntry.f = +(edEntry.f * r).toFixed(1);
   edEntry.kcal = k; if (edEntry.grams) edEntry.grams = g || edEntry.grams;
+  if (edN === 1) delete edEntry.n; else edEntry.n = edN;
   save(); closeEdit(); renderJournal(); toast("Modifié");
 };
 

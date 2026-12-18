@@ -489,6 +489,11 @@
     </div>
     <div class="sheet-body">
       <div class="chips" id="edMeals" role="group" aria-label="Repas"></div>
+      <div class="qty" role="group" aria-label="Quantité">
+        <button type="button" id="edMinus" aria-label="Un de moins">−</button>
+        <b class="num" id="edN" aria-live="polite">1</b>
+        <button type="button" id="edPlus" aria-label="Un de plus">+</button>
+      </div>
       <div class="grid2">
         <div class="field"><label for="edGrams">Grammes</label><input id="edGrams" type="number" inputmode="decimal" min="0"></div>
         <div class="field"><label for="edKcal">kcal</label><input id="edKcal" type="number" inputmode="numeric" min="0"></div>
